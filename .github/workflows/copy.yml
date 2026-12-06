@@ -1,0 +1,76 @@
+name: Copy Drawing Editor
+
+# Serves Drawing Editor at samiabdulnour.github.io/drawing-editor/, a github.io address that goes nowhere else, for
+# networks that block drawingeditor.com. Every 15 minutes (and when run by hand) it looks at the main branch of
+# samiabdulnour/render-markup, the app as published at drawingeditor.com, and when that has changed publishes it
+# here as it is, less the CNAME file that gives that site its domain. The app's manifest gets an id of its own, so
+# the copy installs as its own app.
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: copy
+  cancel-in-progress: false
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.look.outputs.sha }}
+      new: ${{ steps.look.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: look
+        name: Look for a new version
+        run: |
+          sha=$(git ls-remote https://github.com/samiabdulnour/render-markup.git refs/heads/main | cut -f1)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$sha" = "$(cat copied-from 2>/dev/null)" ]; then
+            echo "new=no" >> "$GITHUB_OUTPUT"; echo "Already copied: $sha"
+          else
+            echo "new=yes" >> "$GITHUB_OUTPUT"; echo "To copy: $sha"
+          fi
+
+  copy:
+    needs: look
+    if: needs.look.outputs.new == 'yes'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the app
+        uses: actions/checkout@v4
+        with:
+          repository: samiabdulnour/render-markup
+          ref: ${{ needs.look.outputs.sha }}
+          path: site
+      - name: Leave out the domain; an id of its own
+        run: |
+          rm -rf site/.git site/.github site/CNAME
+          sed -i 's/"id": "render-markup"/"id": "drawing-editor"/' site/manifest.webmanifest
+          grep -q '"id": "drawing-editor"' site/manifest.webmanifest
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Note the version copied
+        run: |
+          echo "${{ needs.look.outputs.sha }}" > copied-from
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add copied-from
+          git diff --cached --quiet || { git commit -m "Copied render-markup ${{ needs.look.outputs.sha }}"; git push; }
