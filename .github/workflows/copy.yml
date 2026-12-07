@@ -69,6 +69,8 @@ jobs:
         uses: actions/deploy-pages@v4
       - name: Note the version copied
         run: |
+          # (from the newest of this repository, not the commit the run began at: a run before it may have noted one)
+          git fetch -q origin main && git reset -q --hard origin/main
           echo "${{ needs.look.outputs.sha }}" > copied-from
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
