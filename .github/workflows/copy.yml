@@ -1,10 +1,10 @@
 name: Copy Drawing Editor
 
-# Serves Drawing Editor at samiabdulnour.github.io/drawing-editor/, a github.io address that goes nowhere else, for
-# networks that block drawingeditor.com. Every 15 minutes (and when run by hand) it looks at the main branch of
-# samiabdulnour/render-markup, the app as published at drawingeditor.com, and when that has changed publishes it
-# here as it is, less the CNAME file that gives that site its domain. The app's manifest gets an id of its own, so
-# the copy installs as its own app.
+# Serves Drawing Editor at its own domain, drawingeditor.com (set in this repository's Settings > Pages > Custom
+# domain: a site published by a workflow takes its domain from there, not from a CNAME file). The app is made in
+# samiabdulnour/render-markup, which serves it at samiabdulnour.github.io/render-markup/ for networks that block the
+# domain. Every 15 minutes (and when run by hand) this looks at render-markup's main branch, and when it has changed
+# publishes it here as it is.
 
 on:
   schedule:
@@ -56,11 +56,8 @@ jobs:
           repository: samiabdulnour/render-markup
           ref: ${{ needs.look.outputs.sha }}
           path: site
-      - name: Leave out the domain; an id of its own
-        run: |
-          rm -rf site/.git site/.github site/CNAME
-          sed -i 's/"id": "render-markup"/"id": "drawing-editor"/' site/manifest.webmanifest
-          grep -q '"id": "drawing-editor"' site/manifest.webmanifest
+      - name: Leave out what is not the site
+        run: rm -rf site/.git site/.github site/CNAME
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
