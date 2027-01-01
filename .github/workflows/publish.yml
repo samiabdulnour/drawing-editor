@@ -1,0 +1,43 @@
+name: Publish drawingeditor.com
+
+# Every change to main goes live at https://drawingeditor.com: the files of this repository as they are, with no build
+# step. The domain is set in Settings > Pages > Custom domain (a site published by a workflow takes it from there, not
+# from a CNAME file). Run it by hand (Actions > Publish drawingeditor.com > Run workflow) to publish main again.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the app is all there (a publish replaces the whole site)
+        run: |
+          for f in index.html sw.js manifest.webmanifest fonts/fonts.css vendor/pdfjs/pdf.min.mjs \
+                   vendor/pdfjs/pdf.worker.min.mjs vendor/pdf-lib/pdf-lib.min.js icons/icon-192.png; do
+            test -s "$f" || { echo "::error::$f is missing or empty: nothing published"; exit 1; }
+          done
+      - name: Leave out what is not the site
+        run: rm -rf .git .github
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deploy
+        uses: actions/deploy-pages@v4
