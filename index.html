@@ -7626,6 +7626,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var box = $("penWords"), on = wordsOn(), can = canEditText();
     box.hidden = inkKind() !== "hi" || PHONE.matches;
     $("penPanel").classList.toggle("words", !!on);
+    $("penStyles").hidden = !!on;
     if (!box.querySelector("button")) WORD_KEYS.forEach(function (k) {
       var b = kitKey(WORDS[k].name, wordSvg(k) + '<span class="lw">' + WORDS[k].name + '</span><span class="wn">' + WORDS[k].short + "</span>", { onClick: function () { setWords(wordsOn() === k ? "" : k); } });
       b.classList.add("lbl"); b.id = "words_" + k; box.appendChild(b);
@@ -9858,7 +9859,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   // the tool whose styles the key on show is for, or null
   function styleKind() {
     var t = state.tool;
-    if (t === "draw") return inkKind();
+    if (t === "draw") return wordsOn() ? null : inkKind();      // (marking the PDF's words: a colour is all there is)
     if (t === "note" || t === "text") { var n = selected(); return n ? panelOf(n) : t; }
     return t === "measure" && plainMode(state.measMode) ? "dim" : null;
   }
@@ -10249,7 +10250,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     e.del.hidden = !texting;
     // (Styles: the last key of the title bar; on a phone, where there is none, the last of the row)
     if (!PHONE.matches && e.styles.parentNode !== dHome) dHome.appendChild(e.styles);
-    e.styles.hidden = !(drawing || texting);
+    e.styles.hidden = !(drawing || texting) || !!wordsOn();
   }
   // Simple's Measure key: a click takes up Measure (a dimension); its corner menu, Dimension or Angle, the scale: four
   // common ones, then the scale typed, Calibrate, and where its paper size comes from (or an image's resolution)
