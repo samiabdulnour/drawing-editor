@@ -248,6 +248,24 @@ aside:has(> .panel:not([hidden])) > .section:not([hidden]) { margin: 12px 12px 0
 /* the title bar */
 .panel .tbar { display: flex; align-items: center; gap: var(--gap); height: var(--key); }
 .panel .tname { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel .tbar:has(> .stylesKey) { position: relative; }
+/* the Styles menu: a row for each style saved (a sample, its name, and a key for what can be done with it), then the
+   name of a new one and the key that saves it */
+.panel .fly .ftail.styles { flex: 0 0 100%; min-width: 0; }
+.panel .styles .strows { display: flex; flex-direction: column; gap: 2px; max-height: calc(6.5 * (var(--key) + 2px)); overflow-y: auto; }
+.panel .styles .strow { position: relative; display: flex; flex: none; align-items: stretch; }
+.panel .styles .lrow { flex: 1 1 auto; width: auto; min-width: 0; height: auto; min-height: var(--key); gap: 8px; padding: 3px 26px 3px 4px; }
+.panel .styles :is(.lrow, .stdo, .stname):focus-visible { outline-offset: -2px; }      /* (inside: the list cuts what is outside it) */
+.panel .styles .stpic { display: block; flex: none; width: 38px; height: 26px; border-radius: 4px; background: #ffffff; box-shadow: inset 0 0 0 1px var(--divider); }
+.panel .styles .lt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 17px; white-space: normal; overflow-wrap: anywhere; }
+.panel .styles .stdo { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; width: 26px; border-radius: 6px; background: transparent; }
+@media (hover: hover) { .panel .styles .stdo:hover { background: var(--press); } }
+.panel .styles .stname { flex: 1 1 auto; width: 0; min-width: 0; height: var(--key); padding: 0 8px; border: 0; border-radius: 6px; background: var(--fill); color: var(--ink); font: inherit; }
+.panel .styles .stnone { margin: 0; color: var(--muted); font-size: var(--fs); line-height: 18px; }
+.panel .styles .stnew { display: flex; flex-wrap: wrap; gap: var(--gap); }
+.panel .styles .stnew .stname { flex: 1 0 100%; }
+.panel .styles .stnew .wcmd { flex: 1 0 100%; justify-content: center; }
+.panel .styles .stgo { display: flex; align-items: center; gap: 10px; }
 /* the screen */
 .panel .screen { display: block; height: var(--key); border-radius: 6px; background: var(--fill); }
 /* keys, commands, and their rows */
@@ -1247,6 +1265,14 @@ body.side-right.rulers .sidecard { left: 32px; }
   .panel .fly .ftail > .key.lbl { flex-direction: row; justify-content: flex-start; gap: 10px; width: 100%; height: var(--key); padding: 0 8px; }
   .panel .fly .key.lbl .lw { display: block; }
   .panel .fly .key.lbl .ls { display: none; }
+  /* (Styles: wide enough here for the name and its key on one line, and a finger's width for what a style can do) */
+  aside .panel .fly .ftail.styles, aside .panel .fly .ftail.stylesGo { flex: 0 0 100%; min-width: 0; }
+  .panel .styles .stnew { flex-wrap: nowrap; }
+  .panel .styles .stnew .stname { flex: 1 1 auto; }
+  .panel .styles .stnew .wcmd { flex: none; padding: 0 14px; }
+  .panel .styles .lrow { padding-right: 46px; }
+  .panel .styles .stdo { width: 44px; }
+  .panel .styles .strows { max-height: min(calc(5.5 * (var(--key) + 2px)), calc(100vh - 130px)); }
   /* a menu's slider beside its keys when there is room (Sketching's four amounts and their slider in one row) */
   aside .panel .fly .ftail { flex: 1 1 0; min-width: calc(3 * var(--key) + 2 * var(--gap)); }
   aside .panel .fly .ftail .disp .w { display: none; }
@@ -1463,6 +1489,8 @@ body.side-right.rulers .sidecard { left: 32px; }
              the last slot of the arrowheads' row rolled down; Shapes keeps Length here) -->
         <button type="button" class="key" id="showLen" aria-pressed="true" aria-label="Length" title="Length: a straight line shows its length while you draw it (with Shift, or Ortho on), a shape its sizes"><svg class="pg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v14M21 5v14M6 12h12M8.5 9.5 6 12l2.5 2.5M15.5 9.5 18 12l-2.5 2.5"/></svg></button>
         <button type="button" class="cmd more" id="penMore" aria-expanded="false" aria-controls="penFold" aria-label="More" title="More"></button>
+        <!-- Styles: this tool's settings saved under names (see "styles" in the script) -->
+        <button type="button" class="key opens stylesKey" id="penStyles" aria-haspopup="true" aria-expanded="false" aria-label="Styles" title="Styles: save these settings under a name, and use them again with a click"><svg class="pg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></button>
       </div>
       <canvas class="screen" id="penScreen" role="img" aria-label="Preview"></canvas>
       <!-- the forms (#penShape, made by the script); for the Pen and the Highlighter the line beside them -->
@@ -1532,6 +1560,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         <!-- Measure only (with Dimension): a drag reads a length and leaves no dimension on the page -->
         <button type="button" class="key" id="measOnly" aria-pressed="false" aria-label="Measure only" title="Measure only: drag to read a length; no dimension is left on the page"><svg class="pg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6v12M20.5 6v12"/><path d="M7.5 12h9" stroke-dasharray="1 3.5"/></svg></button>
         <button type="button" class="cmd more" id="measMore" aria-expanded="false" aria-controls="measFold" aria-label="More" title="More"></button>
+        <button type="button" class="key opens stylesKey" id="measStyles" aria-haspopup="true" aria-expanded="false" aria-label="Styles" title="Styles: save these settings under a name, and use them again with a click"><svg class="pg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></button>
       </div>
       <div class="keys" id="measTop">
       <div id="measMode" role="group" aria-label="Mode">
@@ -1728,6 +1757,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         <h2 class="tname" id="editorTitle">Next note</h2>
         <button type="button" class="cmd" id="del" aria-label="Delete" title="Delete"><svg class="pg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 14h10l1-14M10 10.5V17M14 10.5V17"/></svg></button>
         <button type="button" class="cmd more" id="noteMore" aria-expanded="false" aria-controls="noteFold" aria-label="More" title="More"></button>
+        <button type="button" class="key opens stylesKey" id="edStyles" aria-haspopup="true" aria-expanded="false" aria-label="Styles" title="Styles: save these settings under a name, and use them again with a click"><svg class="pg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></button>
       </div>
       <div id="noteTextWrap"><textarea class="words" id="noteText" spellcheck="true" aria-label="Words"></textarea></div>
       <canvas class="screen two" id="noteScreen" role="img" aria-label="Preview"></canvas>
@@ -6821,8 +6851,9 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (n.italic === true) l.italic = true; if (n.under === true) l.under = true; if (noteList(n)) l.list = n.list;
     return l;
   }
-  function nextLook() {
-    var l = state.style || {};
+  function nextLook() { return cleanLook(state.style || {}); }
+  // a note's look with only values that make sense (the next note's, or a saved style's)
+  function cleanLook(l) {
     var k = { vertical: !!l.vertical, color: validColor(l.color, "red"), shape: SHAPES[l.shape] ? l.shape : "pill",
              size: typeof l.size === "number" ? l.size : NOTE_SIZE, outline: !!l.outline, end: noteEnd(l.end), leader: l.leader === "angled" ? "angled" : "" };
     if (leadWeight(l)) k.leadW = l.leadW; if (leadDash(l)) k.leadD = l.leadD; if (endSize(l)) k.endSize = l.endSize;
@@ -7290,7 +7321,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       if (a && a.tagName === "INPUT" && a.type !== "range" && f.el.contains(a) && a._was != null) { a.value = a._was; a.removeAttribute("aria-invalid"); }   // (a slider has set as it went)
       kitFlyClose(true); return;
     }
-    var step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 4, ArrowUp: -4 }[e.key];
+    var down = f.cfg.list ? 2 : 4, step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: down, ArrowUp: -down }[e.key];   // (Styles: a row is its style and its key)
     if (step && at >= 0) { e.preventDefault(); e.stopPropagation(); items[clamp(at + step, 0, items.length - 1)].focus(); }
   }, true);
   // a press anywhere but on the flyout (or on what opened it, which closes it itself) closes it; so does the keyboard
@@ -7616,7 +7647,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     else kitRow($("penColors"), { sig: kind + "|" + p.slots.join(), kind: "colour", fixed: [], slots: p.slots, options: Object.keys(COLORS), value: p.color,
       other: "Choose this key's colour", flyLabel: "Colour for this key", own: true,
       pick: function (c) { state.pen.color = c; sync(); },
-      fill: function (k, c) { state.pen.slots[k] = c; },
+      fill: function (k, c) { state.pen.slots[k] = c; }, tail: stylesGo,
       preview: function (c) { penPreview(c ? { color: c } : null); } });
     kitRow($("penWidth"), { sig: kind + "|" + p.tip + "|" + p.wslots.join(), kind: "key", fixed: [], slots: p.wslots, options: ink.widths.map(function (a) { return a[0]; }), value: p.width,
       other: "Choose this key's width", flyLabel: "Width for this key",
@@ -8480,7 +8511,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     fitNoteSlots(ui, look.color);
     kitRow($("noteColors"), { sig: kind + "|" + ui.slots.join(), kind: "colour", fixed: NOTE_FIXED, slots: ui.slots, options: Object.keys(COLORS), value: look.color,
       other: "Other colour", flyLabel: "Colour for this slot", own: true,
-      pick: setNoteColour, fill: function (k, c) { edUi(edText).slots[k] = c; },
+      pick: setNoteColour, fill: function (k, c) { edUi(edText).slots[k] = c; }, tail: stylesGo,
       preview: function (c) { edPreview(c ? { color: c } : null); } });
     // four keys, each with its corner menu of every size (and the slider under them) to choose what it holds, as the
     // Pen's widths are; a size that is no key's goes into the last, as a colour does, and it shows what it held last
@@ -9421,6 +9452,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     $("takeCut").hidden = mode !== "area";
     $("takeCut").setAttribute("aria-pressed", String(takeCut));
     $("measOnly").hidden = mode !== "dim";
+    $("measStyles").hidden = take;      // (a take-off's colour is its group's)
     $("measOnly").setAttribute("aria-pressed", String(!!state.measOnly));
     $("dimColors").hidden = take;
     $("takeOpts").hidden = !take;
@@ -9430,7 +9462,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     kitRow($("dimColors"), { sig: d.slots.join(), kind: "colour", fixed: DIM_FIXED, slots: d.slots, options: Object.keys(COLORS), value: d.color,
       other: "Other colour", flyLabel: "Colour for this slot", own: true,
       pick: function (c) { state.dim.color = c; sync(); },
-      fill: function (k, c) { state.dim.slots[k] = c; } });
+      fill: function (k, c) { state.dim.slots[k] = c; }, tail: stylesGo });
     // the labels, one key each: their size, the typeface, bold and italic. The size's menu has under the sizes what goes
     // with them in the mode: a dimension's unit, or what a take-off's label says. Count counts pieces: no scale, no
     // units, and its markers always show their numbers. Areas and lengths are in m² and m whatever the unit, which is for
@@ -9810,6 +9842,225 @@ body.side-right.rulers .sidecard { left: 32px; }
   // Draw and Highlighter are the same tool with a different line: each button picks its line
   // Draw, Highlighter and Shapes: the tool and its ink; a curve or outline being clicked out is finished first, and
   // what that says is what shows
+  // ---------- styles ----------
+  // A tool's settings saved under a name, and used again with a click: the Styles key (a star) at the end of the
+  // title bar of the Pen, the Highlighter, Shapes, Notes, Text and Measure's dimensions, and of Simple's card; on a
+  // phone, at the end of Simple's row, or at the foot of the colour key's menu, as the full panels' rows of eight are
+  // full. Its menu lists the tool's styles (a sample, the name, and a key for Rename, Update and Delete), the one that
+  // is as the tool is set now lit, and under them the name for a new one and the key that saves it. Each tool has
+  // styles of its own. A style is used as the tool's keys are: on the notes or texts picked, or with none picked on
+  // what is drawn next. They are kept in this browser, apart from the settings (each tab writes those whole, so an
+  // older tab would put back the styles it began with), and read afresh each time.
+  var STYLES_KEY = "render-markup.styles", STYLES_MAX = 40, STYLE_NAME = 40;
+  var STYLE_KINDS = { pen: "Pen", hi: "Highlighter", shape: "Shapes", note: "Notes", text: "Text", dim: "Measure" };
+  // what of an ink a style holds: all but what the panel's keys hold (the person's own choice of keys stays)
+  var STYLE_INK = ["color", "width", "tip", "dash", "end", "start", "endLook", "startLook", "endSize", "startSize", "form", "fill", "fillc", "fillLook", "see", "sketch", "sketchK"];
+  // the tool whose styles the key on show is for, or null
+  function styleKind() {
+    var t = state.tool;
+    if (t === "draw") return inkKind();
+    if (t === "note" || t === "text") { var n = selected(); return n ? panelOf(n) : t; }
+    return t === "measure" && plainMode(state.measMode) ? "dim" : null;
+  }
+  // a look with only values that make sense, so that a damaged copy can never break the page
+  function styleClean(kind, o) {
+    if (!o || typeof o !== "object") return null;
+    var num = function (v, lo, hi, d) { return typeof v === "number" && isFinite(v) ? clamp(v, lo, hi) : d; }, l = {};
+    if (kind === "note") { l = cleanLook(o); l.size = clamp(l.size, 0.2, 4); if (!NOTE_SHAPES[l.shape]) l.shape = "pill"; return l; }
+    if (kind === "text") { l = typeOf(o); l.color = validColor(o.color, "red"); l.size = num(o.size, TEXT_SIZE[0], TEXT_SIZE[1], 1); return l; }
+    if (kind === "dim") return { color: validColor(o.color, "red"), size: num(o.size, 0.25, 4, 1) };
+    var d = INKS[kind].def, c = inkCopy(o), closed = kind === "shape";
+    c.color = validColor(o.color, d.color); c.width = num(o.width, PEN_MIN, PEN_MAX, d.width); c.tip = tipOk(o.tip); c.dash = dashOk(o.dash);
+    c.form = (closed ? shapeForms() : PEN_FORMS).indexOf(o.form) >= 0 ? o.form : d.form;
+    c.end = closed ? "" : headOk(o.end); c.start = closed ? "" : headOk(o.start); c.endSize = endSize(o); c.startSize = inkStartSize(o);
+    c.fill = closed ? fillOk(o.fill) : ""; c.fillc = closed ? validColor(o.fillc, "") : ""; c.see = closed && !!o.see;
+    c.sketchK = num(o.sketchK, 0, 1, 0.5);
+    STYLE_INK.forEach(function (k) { l[k] = c[k]; });
+    return l;
+  }
+  // as the tool is set now: the note or text picked, or the next one
+  function styleNow(kind) {
+    var n = kind === "note" || kind === "text" ? selected() : null;
+    return styleClean(kind, kind === "note" ? (n ? lookOf(n) : nextLook()) : kind === "text" ? (n ? textLookOf(n) : nextTextLook()) : kind === "dim" ? state.dim : state.pen);
+  }
+  // two looks alike: what a switch that is off would turn on does not count
+  function styleSig(kind, l) {
+    var skip = {};
+    if (own(INKS, kind)) {
+      skip = { endLook: 1, startLook: 1, fillLook: 1 };
+      if (l.form !== "free") skip.sketch = skip.sketchK = 1; else if (!l.sketch) skip.sketchK = 1;
+      if (!l.end) skip.endSize = 1; if (!l.start) skip.startSize = 1; if (!l.fill) skip.fillc = 1;
+    }
+    return JSON.stringify(Object.keys(l).filter(function (k) { return !skip[k]; }).sort().map(function (k) { return [k, l[k]]; }));
+  }
+  function styleName(v) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, STYLE_NAME); }
+  var stylesHeld = null;         // (what could not be written is still good until the page is closed)
+  function stylesRead() {
+    var d = stylesHeld, out = {};
+    if (!d) try { d = JSON.parse(localStorage.getItem(STYLES_KEY) || "null"); } catch (err) { d = null; }
+    Object.keys(STYLE_KINDS).forEach(function (k) {
+      out[k] = (d && Array.isArray(d[k]) ? d[k] : []).map(function (x) {
+        var n = x && typeof x === "object" ? styleName(x.name) : "", l = n ? styleClean(k, x.look) : null;
+        return l ? { name: n, look: l } : null;
+      }).filter(Boolean).slice(0, STYLES_MAX);
+    });
+    return out;
+  }
+  function stylesWrite(all) {
+    try { localStorage.setItem(STYLES_KEY, JSON.stringify({ v: 1, pen: all.pen, hi: all.hi, shape: all.shape, note: all.note, text: all.text, dim: all.dim })); stylesHeld = null; return true; }
+    catch (err) { stylesHeld = all; return false; }
+  }
+  function styleAt(list, name) { var w = name.toLowerCase(); for (var i = 0; i < list.length; i++) if (list[i].name.toLowerCase() === w) return i; return -1; }
+  // a name no other style of the tool has
+  function styleFree(list, name, but) {
+    var n = name, k = 2, at;
+    while ((at = styleAt(list, n)) >= 0 && at !== but) { var t = " " + k++; n = name.slice(0, STYLE_NAME - t.length) + t; }
+    return n;
+  }
+  // the name a style has if none is typed: what is most seen of it
+  function styleWords(kind, l) {
+    var near = function (a, v) { return a.reduce(function (b, x) { return Math.abs(x[0] - v) < Math.abs(b[0] - v) ? x : b; })[1].toLowerCase(); };
+    var w = [COLORS[l.color] ? COLORS[l.color].name : "Own colour"];
+    if (kind === "note") w.push(near(NOTE_SIZES, l.size), (NOTE_SHAPES[l.shape] || NOTE_SHAPES.pill).name.toLowerCase());
+    else if (kind === "text") w.push(near(TEXT_SIZES, l.size), fontName(l.font));
+    else if (kind === "dim") w.push(near(LABEL_SIZES, l.size));
+    else {
+      w.push(near(INKS[kind].widths, l.width));
+      if (l.dash) w.push(LINES[l.dash].name.toLowerCase());
+      if (l.form !== "free") w.push(FORMS[l.form].name.toLowerCase());
+    }
+    return styleName(w.join(" "));
+  }
+  // a style put to use: on the notes or texts picked (one step to undo), or on what comes next
+  function styleUse(kind, st) {
+    var l = st.look;
+    if (kind === "note") {
+      var put = function (m) {
+        m.color = l.color; m.shape = l.shape; m.size = l.size; m.vertical = l.vertical;
+        ["outline", "end", "leader", "shoulder", "fillc", "inkc", "leadW", "leadD", "endSize", "frameD", "italic", "under", "list"].forEach(function (k) { if (l[k]) m[k] = l[k]; else delete m[k]; });
+      };
+      setPicked(function (m) { var at = textCorner(m); put(m); delete m.dark; holdCorner(m, at); }, put);
+    } else if (kind === "text") setType(function (m) { TYPE_KEYS.concat("color", "size").forEach(function (k) { m[k] = l[k]; }); delete m.dark; });
+    else if (kind === "dim") { state.dim.color = l.color; state.dim.size = l.size; sync(); render(); }
+    else {
+      var p = state.pen;
+      STYLE_INK.forEach(function (k) { if (k !== "form") p[k] = l[k]; });
+      // (what no key of the panel holds goes into the last one of its row, so that the panel shows what is in use)
+      [["slots", "color"], ["wslots", "width"], ["lslots", "dash"]].forEach(function (a) { if (p[a[0]].indexOf(p[a[1]]) < 0) p[a[0]][p[a[0]].length - 1] = p[a[1]]; });
+      if (kind === "pen") state.simplePen = l.form; else if (kind === "shape") state.simpleShape = l.form;
+      if (p.form !== l.form) setForm(l.form); else { sync(); render(); }
+    }
+    var n = (kind === "note" || kind === "text") ? state.picks.length : 0;
+    status("Style " + st.name + (n ? " · on the " + kind + (n > 1 ? "s" : "") + " selected." : "."));
+  }
+  // its sample in the list: as the panel's screen paints it, or for a text an A in its type, for a dimension a short one
+  function stylePic(cv, kind, l) {
+    kitScreen(cv, function (c, w, h) {
+      if (own(INKS, kind)) { var k = {}; for (var x in l) k[x] = l[x]; k.hi = kind === "hi" || l.see; c.scale(0.5, 0.5); kitMark(c, w * 2, h * 2, k); return; }
+      if (kind === "note") { c.scale(w / 92, h / 63); paintNoteLook(c, 92, 63, l); return; }
+      var d = colorDef(l.color, "red");
+      if (kind === "text") {
+        if (l.bg) { c.fillStyle = colorDef(l.bg, "white").fill; c.fillRect(4, 3, w - 8, h - 6); }
+        c.fillStyle = d.fill; c.textAlign = "center"; c.textBaseline = "middle"; c.font = typeFont(l, 15);
+        var t = l.caps === "upper" ? "AA" : l.caps === "lower" ? "aa" : "Aa", tw = c.measureText(t).width;
+        c.fillText(t, w / 2, h / 2 + 1);
+        if (l.under) c.fillRect(w / 2 - tw / 2, h / 2 + 8, tw, 1); if (l.strike) c.fillRect(w / 2 - tw / 2, h / 2 + 1, tw, 1);
+        return;
+      }
+      c.strokeStyle = c.fillStyle = d.fill; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(5, h - 7); c.lineTo(w - 5, h - 7); c.moveTo(5, h - 11); c.lineTo(5, h - 3); c.moveTo(w - 5, h - 11); c.lineTo(w - 5, h - 3); c.stroke();
+      c.textAlign = "center"; c.textBaseline = "alphabetic"; c.font = "600 " + clamp(Math.round(7 + 3 * l.size), 7, 13) + "px " + FONTS[state.font].family; c.fillText("12", w / 2, h - 10);
+    });
+  }
+  // the menu, under (or over) the key that opens it: renaming is the style being given another name, or -1
+  function stylesOpen(btn, renaming) {
+    var kind = styleKind(); if (!kind) return;
+    var list = stylesRead()[kind], now = styleNow(kind), sig = styleSig(kind, now), box = document.createElement("div"), pics = [], edit = null;
+    box.className = "ftail styles";
+    var say = function (ok, t) { status(ok ? t : t.replace(/\.$/, "") + ", until this page is closed: this browser does not let it be kept."); };
+    var again = function () { setTimeout(function () { if (btn.isConnected && styleKind() === kind) stylesOpen(btn, -1); }, 0); };
+    var change = function (i, fn, t) {
+      // (read afresh: another tab may have changed the list since)
+      var all = stylesRead(), at = styleAt(all[kind], list[i].name);
+      if (at >= 0) { fn(all[kind], at); say(stylesWrite(all), t); }
+      again();
+    };
+    if (list.length) {
+      var rows = document.createElement("div"); rows.className = "strows"; box.appendChild(rows);
+      list.forEach(function (st, i) {
+        var row = document.createElement("div"); row.className = "strow"; rows.appendChild(row);
+        if (i === renaming) {
+          edit = document.createElement("input"); edit.type = "text"; edit.className = "stname"; edit.maxLength = STYLE_NAME; edit.value = st.name; edit.setAttribute("aria-label", "Name of this style");
+          edit.autocomplete = "off"; edit.spellcheck = false;
+          var done = false, finish = function () {
+            if (done) return; done = true;
+            var v = styleName(edit.value);
+            if (!v || v === st.name) { again(); return; }
+            change(i, function (l, at) { l[at].name = v = styleFree(l, v, at); }, "Style renamed.");
+          };
+          edit.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); finish(); } });
+          // (a press elsewhere keeps the name typed and leaves the menu closed)
+          edit.addEventListener("blur", function () { if (!done) { again = function () {}; finish(); } });
+          row.appendChild(edit); return;
+        }
+        var b = document.createElement("button"), cv = document.createElement("canvas"), lt = document.createElement("span"), more = document.createElement("button");
+        b.type = "button"; b.className = "lrow"; cv.className = "stpic"; cv.setAttribute("aria-hidden", "true"); lt.className = "lt"; lt.textContent = st.name;
+        b.setAttribute("aria-pressed", String(styleSig(kind, st.look) === sig)); b.title = st.name + ": use this style";
+        b.appendChild(cv); b.appendChild(lt); pics.push([cv, st.look]);
+        b.addEventListener("click", function () { kitFlyClose(true); styleUse(kind, st); });
+        more.type = "button"; more.className = "stdo"; more.title = "Rename, update or delete"; more.setAttribute("aria-label", "Rename, update or delete " + st.name);
+        more.innerHTML = '<svg class="pg" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="18.5" r="1.9"/></svg>';
+        var menu = function (x, y) {
+          var m = $("menu"); m.innerHTML = "";
+          m.appendChild(menuItem("Rename", "", function () { setTimeout(function () { stylesOpen(btn, i); }, 0); }));
+          m.appendChild(menuItem("Update to the settings now", "", function () { change(i, function (l, at) { l[at].look = now; }, "Style " + st.name + " updated."); }, { disabled: b.getAttribute("aria-pressed") === "true" }));
+          m.appendChild(menuItem("Delete style", "", function () { change(i, function (l, at) { l.splice(at, 1); }, "Style " + st.name + " deleted."); }, { danger: true }));
+          showMenuAt(x, y);
+        };
+        more.addEventListener("click", function () { var r = more.getBoundingClientRect(); menu(r.left, r.bottom + 2); });
+        row.addEventListener("contextmenu", function (e) { e.preventDefault(); if (e.pointerType !== "touch") menu(e.clientX, e.clientY); });
+        row.appendChild(b); row.appendChild(more);
+      });
+    } else {
+      var p = document.createElement("p"); p.className = "stnone";
+      p.textContent = "No " + STYLE_KINDS[kind] + " styles yet. Save how it is set now, and use it again with a click.";
+      box.appendChild(p);
+    }
+    // a new one: its name (or, left empty, the one it shows), and the key that saves it
+    var nw = document.createElement("div"), inp = document.createElement("input"), save = document.createElement("button"), auto = styleFree(list, styleWords(kind, now), -1);
+    nw.className = "stnew"; inp.type = "text"; inp.className = "stname"; inp.maxLength = STYLE_NAME; inp.placeholder = auto; inp.setAttribute("aria-label", "Name for a new style"); inp.autocomplete = "off"; inp.spellcheck = false;
+    save.type = "button"; save.className = "wcmd"; save.textContent = "Save style"; save.title = "Save style: " + STYLE_KINDS[kind] + " as it is set now, under this name";
+    var go = function () {
+      var v = styleName(inp.value) || auto, all = stylesRead(), l = all[kind], at = styleAt(l, v);
+      if (at < 0 && l.length >= STYLES_MAX) { status("That is " + STYLES_MAX + " styles, the most a tool can have. Delete one first."); return; }
+      if (at >= 0) l[at].look = now; else l.push({ name: v, look: now });
+      say(stylesWrite(all), at >= 0 ? "Style " + l[at].name + " updated." : "Style " + v + " saved.");
+      stylesOpen(btn, -1);
+      var on = kitFlyNow && kitFlyNow.el.querySelector('.lrow[aria-pressed="true"]'); if (on) on.scrollIntoView({ block: "nearest" });
+    };
+    save.addEventListener("click", go);
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); go(); } });
+    nw.appendChild(inp); nw.appendChild(save); box.appendChild(nw);
+    kitFlyOpen(btn.parentNode, btn, { label: STYLE_KINDS[kind] + " styles", kind: "key", options: [], list: true, tail: box });
+    pics.forEach(function (a) { stylePic(a[0], kind, a[1]); });
+    // (a typeface still on its way: its sample again once it is in)
+    if (kind === "text" && document.fonts && document.fonts.load) pics.forEach(function (a) { document.fonts.load(typeFont(a[1], 15)).then(function () { if (a[0].isConnected) stylePic(a[0], kind, a[1]); }, function () {}); });
+    if (edit) { edit.focus({ preventScroll: true }); edit.select(); }
+  }
+  function stylesKey(btn) {
+    btn.addEventListener("click", function () { if (kitFlyNow && kitFlyNow.opener === btn) kitFlyClose(true); else stylesOpen(btn, -1); });
+  }
+  ["penStyles", "edStyles", "measStyles"].forEach(function (id) { stylesKey($(id)); });
+  // on a phone, the row at the foot of the colour key's menu that opens them (null on a computer: the title bar has it)
+  function stylesGo() {
+    if (!PHONE.matches || simpleOn()) return null;
+    var t = document.createElement("div"), b = document.createElement("button");
+    t.className = "ftail stylesGo"; b.type = "button"; b.className = "wcmd stgo"; b.title = $("penStyles").title;
+    b.innerHTML = $("penStyles").innerHTML; b.appendChild(document.createTextNode("Styles"));
+    b.addEventListener("click", function () { var at = kitFlyNow && kitFlyNow.opener; if (at) stylesOpen(at, -1); });
+    t.appendChild(b); return t;
+  }
+
   // ---------- Simple ----------
   // The header's Simple switch (a setting, kept; on a phone it is in the menu). Five tools: Move,
   // Draw, Text, Measure and the Eraser, one row of them. Draw is the Pen, the
@@ -9868,6 +10119,8 @@ body.side-right.rulers .sidecard { left: 32px; }
       del: kitCmd("Delete", kitSvg('<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>'), { onClick: function () { $("del").click(); } })
     };
     simpleEls.del.id = "simpleDel";
+    simpleEls.styles = $("penStyles").cloneNode(true); simpleEls.styles.id = "simpleStyles";
+    stylesKey(simpleEls.styles);
     return simpleEls;
   }
   // (a row holds just these, in this order: an element is moved only when it is elsewhere, so that it keeps the focus)
@@ -9951,7 +10204,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       kitOne(e.line, { sig: "d", kind: "key", fixed: [], options: LINE_FIXED.concat(LINE_SLOT), value: dashOk(p.dash || ""), flyLabel: "Line", item: lineItem,
         pick: function (d) { state.pen.dash = d; sync(); } });
       var ab = simpleArrowSlot();
-      simplePlace(r3, [e.col, e.width, e.line, ab]);
+      simplePlace(r3, [e.col, e.width, e.line, ab].concat(PHONE.matches ? [e.styles] : []));
       // the arrowhead at the end: a switch, its menu every look (off: none)
       var closed = !!FORMS[p.form].closed, on = closed ? "" : headOk(p.end), face = on || headOk(p.endLook) || "arrow";
       kitSwitch($("simpleArrow"), { on: !!on, value: face, options: HEAD_KEYS, flyLabel: "Arrowhead",
@@ -9985,8 +10238,8 @@ body.side-right.rulers .sidecard { left: 32px; }
       e.del.setAttribute("aria-label", del); e.del.title = sel ? del : "Delete · pick a " + tk + " first";
       e.del.disabled = !sel;
       // (Delete in the title bar; on a phone, where there is none, at the row's end)
-      simplePlace(r3, [e.col, e.size].concat(noteKeys, PHONE.matches ? [e.del] : []));
-      if (!PHONE.matches && e.del.parentNode !== dHome) dHome.appendChild(e.del);
+      simplePlace(r3, [e.col, e.size].concat(noteKeys, PHONE.matches ? [e.del, e.styles] : []));
+      if (!PHONE.matches && e.del.parentNode !== dHome) dHome.insertBefore(e.del, e.styles.parentNode === dHome ? e.styles : null);
       r3.setAttribute("aria-label", tk === "note" ? "Colour, size, shape and fill" : "Colour and size");
       r3.hidden = false;
     } else {
@@ -9994,6 +10247,9 @@ body.side-right.rulers .sidecard { left: 32px; }
       r3.hidden = true;
     }
     e.del.hidden = !texting;
+    // (Styles: the last key of the title bar; on a phone, where there is none, the last of the row)
+    if (!PHONE.matches && e.styles.parentNode !== dHome) dHome.appendChild(e.styles);
+    e.styles.hidden = !(drawing || texting);
   }
   // Simple's Measure key: a click takes up Measure (a dimension); its corner menu, Dimension or Angle, the scale: four
   // common ones, then the scale typed, Calibrate, and where its paper size comes from (or an image's resolution)
