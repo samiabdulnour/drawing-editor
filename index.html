@@ -509,6 +509,33 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(
 .panel .key.lbl { width: var(--grid); justify-content: flex-start; gap: 10px; padding: 0 10px; text-align: left; }
 .panel .key.lbl[hidden] { display: none !important; }
 .panel .key.lbl .ls { display: none; }
+#penWords[hidden] { display: none !important; }
+.wordkeys { display: contents; }
+.wordkeys[hidden] { display: none; }
+.wordkeys .wn { display: none; }
+@media (max-width: 760px) and (orientation: portrait) {
+  /* (a phone upright: the three by name, filling the row) */
+  #penWordKeys > .key { width: calc((5 * var(--key) + 4 * var(--gap) - 2 * var(--gap)) / 3); }
+  #penWordKeys > .key .pg { display: none; }
+  #penWordKeys > .key .wn { display: inline; font-size: 13px; letter-spacing: -0.2px; }
+}
+.panel .fly .key:has(> .lw) > .lw { white-space: nowrap; }
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) { #penShape .fly .key:has(> .lw) { gap: 6px; padding: 0 6px; } #penShape .fly .lw { font-size: 12px; } }
+#simpleForms .fly .key:has(> .lw) > .pg { flex: none; width: 24px; }
+#penWords .bhead { margin: 2px 0 0; }
+#penWords .wn { display: none; }
+@media (max-height: 800px) {
+  /* (a short window: the three side by side by name, so the cards under them stay in view) */
+  #penWords { flex-flow: row wrap; }
+  #penWords .bhead { width: 100%; }
+  #penWords .key.lbl { width: calc((var(--grid) - 2 * var(--gap)) / 3); padding: 0; justify-content: center; }
+  #penWords .key.lbl :is(.pg, .lw) { display: none; }
+  #penWords .key.lbl .wn { display: inline; font-size: 11px; letter-spacing: -0.2px; }
+}
+/* (marking words: only the colour counts; and a key that holds one of them in a row shows its picture alone) */
+#penPanel.words :is(#penWidth, #penLines, #penLine, #penArrows > :not(#penHiKey), #penFormRow > .slot) { display: none !important; }
+#penPanel.words #penArrows:not(:has(#penHiKey)) { display: none !important; }
+:is(#penShape, #simpleForms) > :is(.key, .slot) :is(.lw, .ls), :is(#penShape, #simpleForms) > .key > :is(.lw, .ls) { display: none; }
 .panel .key.lbl.opens .lw::after { content: " …"; }
 /* The rulers, along the top and left of the stage (Options), over the drawing and under the tools */
 .ruler { position: absolute; left: 0; top: 0; z-index: 3; display: block; pointer-events: none; background: var(--card); }
@@ -1440,6 +1467,8 @@ body.side-right.rulers .sidecard { left: 32px; }
       <canvas class="screen" id="penScreen" role="img" aria-label="Preview"></canvas>
       <!-- the forms (#penShape, made by the script); for the Pen and the Highlighter the line beside them -->
       <div class="keys" id="penFormRow" role="group" aria-label="Form"><div id="penShape" data-one></div><button type="button" class="key opens" id="penLine" aria-haspopup="true" aria-expanded="false" aria-label="Line" title="Line · Solid"></button></div>
+      <!-- the Highlighter's: the PDF's own words, highlighted, underlined or struck through (made by the script) -->
+      <div class="pdfkeys" id="penWords" role="group" aria-label="On the PDF's words" hidden><p class="bhead"><span class="nm">On the PDF's words</span></p></div>
       <div class="pal" id="penColors" data-one role="group" aria-label="Colour"></div>
       <div class="keys" id="penWidth" role="group" aria-label="Width"></div>
       <!-- rolled down (More): the four line types, each key with its menu of all ten -->
@@ -3684,6 +3713,14 @@ body.side-right.rulers .sidecard { left: 32px; }
       var x0 = bx.x0, y0 = bx.y0, x1 = bx.x1, y1 = bx.y1;
       if (x1 < Math.min(a[0], b[0]) - reach || x0 > Math.max(a[0], b[0]) + reach ||
           y1 < Math.min(a[1], b[1]) - reach || y0 > Math.max(a[1], b[1]) + reach) { out.push(s); return; }
+      if (s.word) {
+        // (a mark on words goes whole too, once the eraser is over them)
+        if (wordQuads(s).some(function (q) {
+          var l = [(q[0][0] + q[3][0]) / 2, (q[0][1] + q[3][1]) / 2], e = [(q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2], h = Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]);
+          return flatten({ points: [l, e] }, Math.max(1, h / 2)).some(function (p) { return dist(p, a, b) <= r + h * 0.3; });
+        })) { changed = touched = true; return; }
+        out.push(s); return;
+      }
       if (s.dim || s.take) {
         // a dimension or a take-off cut in two would no longer mean anything: the eraser takes it away whole (an
         // area by its outline, a marker on its own)
@@ -3731,8 +3768,48 @@ body.side-right.rulers .sidecard { left: 32px; }
     drawLine(c, s);
     c.restore();
   }
+  // ---------- the PDF's own words, highlighted, underlined or struck through ----------
+  // A mark on words of the PDF is kept with the drawing, as a stroke marked word (hl, ul or st): its points are the
+  // corners of a box round each line of words marked, four to a box (bottom left, bottom right, top right, top left, as
+  // the words read), and quote the words themselves. It lies under the ink, and goes into the PDF as the comment every
+  // PDF program has for it (Highlight, Underline, StrikeOut).
+  var WORDS = {
+    hl: { name: "Highlight", act: "Highlight", short: "Highlight", noun: "highlight", pdf: "Highlight", did: "Highlighted", svg: '<rect x="3" y="6" width="18" height="12" rx="1.5" fill="currentColor" fill-opacity=".22" stroke="none"/><path d="M8 16l4-9 4 9M9.4 13h5.2"/>' },
+    ul: { name: "Underline", act: "Underline", short: "Underline", noun: "underline", pdf: "Underline", did: "Underlined", svg: '<path d="M7 4v6.5a5 5 0 0 0 10 0V4M5 20h14"/>' },
+    st: { name: "Strike through", act: "Strike", short: "Strike", noun: "strikethrough", pdf: "StrikeOut", did: "Struck through", svg: '<path d="M8 17l4-11 4 11M9.5 13M4 12h16"/>' }
+  }, WORD_KEYS = ["hl", "ul", "st"];
+  function wordSvg(k) { return '<svg class="pg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + WORDS[k].svg + "</svg>"; }
+  function wordQuads(s) { var out = []; for (var i = 0; i + 3 < s.points.length; i += 4) out.push(s.points.slice(i, i + 4)); return out; }
+  // (c: a canvas, or the PDF pen, whose stream is told to multiply by putComments)
+  function drawWords(c, s) {
+    var col = colorDef(s.color, "yellow").fill, hl = s.word === "hl";
+    c.save();
+    c.fillStyle = col;
+    if (hl) { c.globalAlpha = HI_ALPHA; if (!pdfPenOn) c.globalCompositeOperation = "multiply"; }   // (the words stay as black as they are)
+    c.beginPath();
+    wordQuads(s).forEach(function (q) {
+      var h = Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]), t = hl ? 0 : Math.max(0.07, h ? 0.8 / h : 0), at = s.word === "ul" ? 0.06 : 0.43;
+      var up = function (a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
+      (hl ? q : [up(q[0], q[3], at - t / 2), up(q[1], q[2], at - t / 2), up(q[1], q[2], at + t / 2), up(q[0], q[3], at + t / 2)])
+        .forEach(function (p, i) { if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); });
+      c.closePath();
+    });
+    c.fill(); c.restore();
+  }
+  function wordsAt(p, kind) {
+    for (var i = state.strokes.length - 1; i >= 0; i--) {
+      var s = state.strokes[i];
+      if (s.word && (!kind || s.word === kind) && wordQuads(s).some(function (q) {
+        // (with a little of the room over and under the words)
+        var d = [(q[3][0] - q[0][0]) * 0.25, (q[3][1] - q[0][1]) * 0.25];
+        return inQuad([[q[0][0] - d[0], q[0][1] - d[1]], [q[1][0] - d[0], q[1][1] - d[1]], [q[2][0] + d[0], q[2][1] + d[1]], [q[3][0] + d[0], q[3][1] + d[1]]], p.x, p.y);
+      })) return i;
+    }
+    return -1;
+  }
   var inkLayer = null;      // where the ink is drawn and erased before it goes on the picture on screen
   function drawStroke(c, s) {
+    if (s.word) { drawWords(c, s); return; }
     if (s.take) { var at = state.strokes.indexOf(s); drawTake(c, s, "fill"); drawTake(c, s, "line", at >= 0 ? takeNumbers(state.strokes.slice(0, at + 1))[at] : 1); drawTake(c, s, "label"); return; }
     if (s.dim) { drawDim(c, s); return; }
     drawLine(c, s);
@@ -3787,6 +3864,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   function taperOf(s) { return !s.erase && own(TAPER, s.tip) ? TAPER[s.tip] : null; }
   // how far a line's ink reaches from its middle (image px): half its width, or more with a soft or a pencil edge
   function inkHalf(s) {
+    if (s.word) return 0;
     var lw = penPx(s);
     if (s.erase || s.dim || s.take) return lw / 2;
     return s.tip === "soft" ? lw * SOFT_REACH : s.tip === "pencil" ? lw * PENCIL_EDGE / 2 : s.tip === "charcoal" ? lw * CHAR_EDGE / 2 : lw / 2;
@@ -5930,15 +6008,15 @@ body.side-right.rulers .sidecard { left: 32px; }
   }
   // the markup sorted for painting: the ink (with the eraser's passes among it), dimensions and take-offs
   function sortMarkup() {
-    var m = { ink: [], dims: [], takes: [], erased: false };
-    state.strokes.forEach(function (s) { if (s.take) m.takes.push(s); else if (s.dim) m.dims.push(s); else { m.ink.push(s); if (s.erase) m.erased = true; } });
+    var m = { ink: [], dims: [], takes: [], words: [], erased: false };
+    state.strokes.forEach(function (s) { if (s.word) m.words.push(s); else if (s.take) m.takes.push(s); else if (s.dim) m.dims.push(s); else { m.ink.push(s); if (s.erase) m.erased = true; } });
     return m;
   }
   // what lies under the ink: changes to the PDF's own words, pictures added, the colour of areas
   function paintUnder(c, m, editsOnly) {
     paintEdits(c, editsOnly);   // changes to the PDF's own words are part of the page: under everything else
     drawPics(c);        // pictures added to the page lie on it, under the drawing and the notes
-    if (!notesApart) m.takes.forEach(function (s) { drawTake(c, s, "fill"); });
+    if (!notesApart) { m.words.forEach(function (s) { drawWords(c, s); }); m.takes.forEach(function (s) { drawTake(c, s, "fill"); }); }
   }
   // the ink, each eraser pass painted out of what was drawn before it (on a layer of the ink's own)
   function paintInk(lc, ink) { ink.forEach(function (s) { if (s.erase) drawErase(lc, s); else drawStroke(lc, s); }); }
@@ -6239,7 +6317,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   var liveBase = null;
   function liveLine() {
     var s = drag && drag.part === "stroke" ? drag.stroke : null;
-    return s && !s.erase && !s.take && !s.dim && state.strokes[state.strokes.length - 1] === s ? s : null;
+    return s && !s.erase && !s.take && !s.dim && !s.word && state.strokes[state.strokes.length - 1] === s ? s : null;
   }
   function paintLive(s, cw, ch) {
     var key = [cw, ch, view.dpr, view.s, view.ox, view.oy, sharpNo, state.strokes.length, state.notes.length, state.pics.length].join(" ");
@@ -6277,7 +6355,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   }
   function paintRub(es, cw, ch) {
     var whole = 0;
-    state.strokes.forEach(function (s) { if (s.dim || s.take) whole++; });
+    state.strokes.forEach(function (s) { if (s.dim || s.take || s.word) whole++; });
     var key = [cw, ch, view.dpr, view.s, view.ox, view.oy, sharpNo, whole, state.notes.length].join(" "), pg = doc ? doc.pages[doc.cur] : null;
     if (!rubKept || rubKept.key !== key || rubKept.img !== state.img || rubKept.pg !== pg) {
       var k = rubKept || {}, m = sortMarkup();
@@ -6485,6 +6563,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (cropping && doc && cropping.pg === doc.pages[doc.cur]) drawCrop(ctx);
     if (redacting && doc && redacting.pg === doc.pages[doc.cur]) drawRedacting(ctx);
     if (areaSel) drawAreaSel(ctx);
+    if (wordAct && wordAct.got) drawWords(ctx, { word: wordsOn() || "hl", color: state.words.col[wordsOn() || "hl"], points: wordAct.got.points });
     if (comparing && doc) drawCompare(ctx);
     if (editing && doc && editing.pg === doc.pages[doc.cur]) { drawEditing(ctx); placeTxtEdit(); }
     if (taking || (takeIdle && startsOnSnap() && !drag)) drawTaking(ctx);
@@ -6888,7 +6967,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     $("movePanel").hidden = t !== "move";
     $("measurePanel").hidden = t !== "measure";
     var meas = state.measMode === "dim" ? "Left-drag measures" : state.measMode === "count" ? "Left click counts one" : state.measMode === "ang" ? "Left click a point on one line, the corner, then the other line" : "Left click adds a corner, Enter or a double-click finishes";
-    var penDoes = sketchKind() ? "Left click adds a " + (state.pen.form === "polygon" ? "corner" : "point") + ", Enter or a double-click finishes" : "Left-drag draws";
+    var penDoes = wordsOn() ? "Drag over the PDF's words, or click one, to " + WORDS[wordsOn()].name.toLowerCase() : sketchKind() ? "Left click adds a " + (state.pen.form === "polygon" ? "corner" : "point") + ", Enter or a double-click finishes" : "Left-drag draws";
     $("hint").textContent = t === "pdf"
       ? (canEditText() ? (COARSE ? "Tap the PDF's words to change them · tap a clear spot to add words · drag to white out" : "Click the PDF's words to change them · click a clear spot to add words · drag over an area to white it out · right-click for a menu")
          : "Edit PDF: turn, crop, add or delete pages here; Edit text works on a PDF's pages")
@@ -6896,7 +6975,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       ? (COARSE ? "Drag a picture or a note to move it · drag a picture's edges or corners to resize it"
          : "Left-drag moves pictures, notes, take-offs and curves · edges and corners resize a picture, the round handle turns it · a take-off's corners and a curve's points reshape it · Shift keeps proportions · right-click for a menu")
       : COARSE
-      ? (t === "draw" ? "Drag to draw · switch to Notes to place notes · drag a pill or its dot to move it"
+      ? (t === "draw" ? (wordsOn() ? "Drag over the PDF's words, or tap one" : "Drag to draw") + " · switch to Notes to place notes · drag a pill or its dot to move it"
          : t === "measure" ? (state.measMode === "dim" ? "Drag to measure" : state.measMode === "count" ? "Tap to count" : state.measMode === "ang" ? "Tap one line, the corner, then the other line" : "Tap the corners, double-tap to finish") + " · drag a pill or its dot to move it"
          : t === "erase" ? "Drag to erase"
          : "Tap, or drag out, to place a note · drag a pill or its dot to move it")
@@ -7042,7 +7121,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var b, open = function () {
       if (kitFlyNow && kitFlyNow.opener === b) { kitFlyClose(true); return; }
       var c = el._cfg;
-      kitFlyOpen(el, b, { label: c.flyLabel ? c.flyLabel.replace(/ for this (key|slot)$/, "") : "", kind: c.kind, own: c.own, options: opts, marked: c.value, item: c.item, preview: c.preview,
+      kitFlyOpen(el, b, { label: c.flyLabel ? c.flyLabel.replace(/ for this (key|slot)$/, "") : "", kind: c.kind, own: c.own, options: opts, marked: c.marked !== undefined ? c.marked : c.value, item: c.item, preview: c.preview,
         tail: c.tail ? c.tail(0) : null, pick: function (w) { el._cfg.pick(w); } });
     };
     b = kitItem(cfg, cfg.value, open);
@@ -7489,11 +7568,52 @@ body.side-right.rulers .sidecard { left: 32px; }
     else { var fg = formGroup(f); if (fg >= 0) state.pen.forms[fg] = f; }
     sync(); render();
   }
+  // the keys for marking the PDF's words: names, not pictures alone; in a menu, each its picture and its name
+  function wordItem(v) {
+    var k = v.slice(2), w = WORDS[k];
+    return { name: w.act + " words", title: w.name + " · drag over the PDF's words, or " + (COARSE ? "tap" : "click") + " one", svg: wordSvg(k) + '<span class="lw">' + w.act + ' words</span><span class="ls">' + w.short + "</span>" };
+  }
+  var WORD_FORMS = WORD_KEYS.map(function (k) { return "w:" + k; });
+  // the three as keys side by side: a phone's (named, filling the row) and Simple's (beside the colour)
+  function wordKeys(id, labelled) {
+    var el = $(id), on = wordsOn(), can = canEditText();
+    if (!el) { el = document.createElement("div"); el.id = id; el.className = "wordkeys"; }
+    if (!el.firstChild) WORD_KEYS.forEach(function (k) {
+      var b = kitKey(WORDS[k].name, wordSvg(k) + (labelled ? '<span class="wn">' + WORDS[k].short + "</span>" : ""), { v: k, onClick: function () { if (wordsOn() !== k) setWords(k); } });
+      el.appendChild(b);
+    });
+    Array.prototype.forEach.call(el.children, function (b) {
+      var k = b.getAttribute("data-v");
+      b.setAttribute("aria-pressed", String(on === k)); b.disabled = !can && on !== k; b.title = WORDS[k].name + " · drag over the PDF's words, or " + (COARSE ? "tap" : "click") + " one";
+    });
+    return el;
+  }
+  function wordRow() {
+    var pk = wordKeys("penWordKeys", true);
+    pk.hidden = !PHONE.matches || !wordsOn();
+    if (pk.parentNode !== $("penFormRow")) $("penFormRow").appendChild(pk);
+    var box = $("penWords"), on = wordsOn(), can = canEditText();
+    box.hidden = inkKind() !== "hi" || PHONE.matches;
+    $("penPanel").classList.toggle("words", !!on);
+    if (!box.querySelector("button")) WORD_KEYS.forEach(function (k) {
+      var b = kitKey(WORDS[k].name, wordSvg(k) + '<span class="lw">' + WORDS[k].name + '</span><span class="wn">' + WORDS[k].short + "</span>", { onClick: function () { setWords(wordsOn() === k ? "" : k); } });
+      b.classList.add("lbl"); b.id = "words_" + k; box.appendChild(b);
+    });
+    WORD_KEYS.forEach(function (k) {
+      var b = $("words_" + k);
+      b.setAttribute("aria-pressed", String(on === k)); b.disabled = !can && on !== k;
+      b.title = can ? WORDS[k].name + ": drag over the PDF's words, or click one" : WORDS[k].name + ": for a PDF's pages (this one is a picture or a blank page)";
+    });
+  }
   function penRows() {
-    var p = state.pen, kind = inkKind(), ink = INKS[kind];
+    var p = state.pen, kind = inkKind(), ink = INKS[kind], wm = wordsOn();
+    wordRow();
     // the colours and the widths: four keys each, every one with its corner menu to choose what it holds (a click on
     // the key lit opens it too)
-    kitRow($("penColors"), { sig: kind + "|" + p.slots.join(), kind: "colour", fixed: [], slots: p.slots, options: Object.keys(COLORS), value: p.color,
+    if (wm) kitRow($("penColors"), { sig: "words|" + state.words.slots.join(), kind: "colour", fixed: [], slots: state.words.slots, options: Object.keys(COLORS), value: state.words.col[wm],
+      other: "Choose this key's colour", flyLabel: "Colour for this key", own: true,
+      pick: function (c) { state.words.col[wordsOn() || "hl"] = c; sync(); }, fill: function (k, c) { state.words.slots[k] = c; } });
+    else kitRow($("penColors"), { sig: kind + "|" + p.slots.join(), kind: "colour", fixed: [], slots: p.slots, options: Object.keys(COLORS), value: p.color,
       other: "Choose this key's colour", flyLabel: "Colour for this key", own: true,
       pick: function (c) { state.pen.color = c; sync(); },
       fill: function (k, c) { state.pen.slots[k] = c; },
@@ -7513,8 +7633,10 @@ body.side-right.rulers .sidecard { left: 32px; }
       other: "Polyline or curve", flyLabel: "Polyline or curve", item: formItem, pick: setForm,
       fill: function (k, f) { state.pen.forms[2] = f; },
       preview: function (f) { penPreview(f ? { form: f } : null); } });
-    else if (kind !== "shape") kitRow($("penShape"), { sig: "pen", kind: "key", fixed: PEN_FORMS, value: p.form, item: formItem, pick: setForm,
-      preview: function (f) { penPreview(f ? { form: f } : null); } });
+    else if (kind !== "shape") kitRow($("penShape"), { sig: kind, kind: "key", fixed: kind === "hi" && PHONE.matches ? PEN_FORMS.concat(WORD_FORMS) : PEN_FORMS, value: wm && !PHONE.matches ? "" : p.form, marked: wm ? "w:" + wm : undefined,      // (a phone: one key, the way back to freehand, its menu marking what is on)
+      item: function (f) { return f.slice(0, 2) === "w:" ? wordItem(f) : formItem(f); },
+      pick: function (f) { if (f.slice(0, 2) === "w:") { setWords(f.slice(2)); return; } if (wordsOn()) state.words.on = ""; setForm(f); },
+      preview: function (f) { penPreview(f && f.slice(0, 2) !== "w:" ? { form: f } : null); } });
     else {
       kitRow($("penShape"), { sig: kind + "|" + p.forms.join(), kind: "key", fixed: SHAPE_FIXED, slots: p.forms, slotOptions: SHAPE_GROUPS, slotAt: SHAPE_SLOT_AT, value: p.form,
         other: "Other shape", others: SHAPE_OTHERS, flyLabel: "Shape for this slot", item: formItem,
@@ -7646,6 +7768,15 @@ body.side-right.rulers .sidecard { left: 32px; }
   }
   function paintPen() {
     kitScreen($("penScreen"), function (c, w, h) {
+      var wm = wordsOn();
+      if (wm && !penLook) {      // (marking words: words, marked)
+        var t = "Words on the PDF", fs = 15;
+        c.font = "500 " + fs + "px 'IBM Plex Sans', sans-serif"; c.fillStyle = "#1a1a1a"; c.textBaseline = "alphabetic";
+        var tw = c.measureText(t).width, x = (w - tw) / 2, y = h / 2 + fs * 0.33;
+        c.fillText(t, x, y);
+        drawWords(c, { word: wm, color: state.words.col[wm], points: [[x - 2, y + fs * 0.25], [x + tw + 2, y + fs * 0.25], [x + tw + 2, y - fs * 0.9], [x - 2, y - fs * 0.9]] });
+        return;
+      }
       var p = state.pen, o = penLook || {}, look = {};
       ["color", "width", "tip", "dash", "end", "start", "endSize", "startSize", "form", "fill", "fillc"].forEach(function (k) { look[k] = o[k] != null ? o[k] : p[k]; });
       look.hi = o.see != null ? !!o.see : inkHi(); look.ortho = !!state.ortho;
@@ -9754,7 +9885,8 @@ body.side-right.rulers .sidecard { left: 32px; }
     var drawing = t === "draw", texting = t === "note" || t === "text";
     var sel = texting ? selected() : null, many = state.picks.length > 1, tk = t === "text" ? "text" : "note";
     if (sel && panelOf(sel) !== tk) sel = null;
-    $("simpleTitle").textContent = drawing ? (kind === "hi" ? "Highlighter" : kind === "shape" ? "Shapes" : "Pen") : texting ? (!sel ? (tk === "text" ? "Text" : "Note") : many ? state.picks.length + " " + tk + "s" : listName(state.sel))
+    var wm = wordsOn();
+    $("simpleTitle").textContent = drawing ? (kind === "hi" ? (wm ? WORDS[wm].name : "Highlighter") : kind === "shape" ? "Shapes" : "Pen") : texting ? (!sel ? (tk === "text" ? "Text" : "Note") : many ? state.picks.length + " " + tk + "s" : listName(state.sel))
       : t === "measure" ? "Measure" : t === "erase" ? "Eraser" : "Move";
     // the tools: the Pen's key holds Freehand, Polyline or Curve, Shapes' any of the Shapes tool's shapes, each chosen in
     // its corner menu
@@ -9763,14 +9895,19 @@ body.side-right.rulers .sidecard { left: 32px; }
     var HI_SVG = '<path d="M5 16C8 7 12 6 15 11S22 18 27 8" stroke-width="5" stroke-opacity=".45"/>';
     simplePlace($("simpleRow1"), [e.forms, e.note]);
     $("simpleRow1").setAttribute("aria-label", "Tools");
-    kitRow(e.forms, { sig: "s|" + penForm + "|" + shapeForm, kind: "key", fixed: ["hi"], slots: [penForm, shapeForm], slotAt: [0, null], slotOptions: [PEN_FORMS, SIMPLE_SHAPES],
-      value: !drawing ? "" : kind === "hi" ? "hi" : p.form,
-      others: ["Freehand, polyline or curve", "Every shape: rectangle, circle, polygon, star and more"], flyLabel: "What draws",
+    // (the Highlighter's key holds the freehand one, or words of the PDF highlighted, underlined or struck through)
+    var hiForm = state.words.on ? "w:" + state.words.on : "hi";
+    kitRow(e.forms, { sig: "s|" + penForm + "|" + hiForm + "|" + shapeForm, kind: "key", fixed: [], slots: [penForm, hiForm, shapeForm], slotAt: [0, 1, null], slotOptions: [PEN_FORMS, ["hi"].concat(WORD_FORMS), SIMPLE_SHAPES],
+      value: !drawing ? "" : kind === "hi" ? hiForm : p.form,
+      others: ["Freehand, polyline or curve", "Freehand, or highlight, underline or strike through the PDF's words", "Every shape: rectangle, circle, polygon, star and more"], flyLabel: "What draws",
       item: function (v) {
-        if (v === "hi") return { name: "Highlighter", title: "Highlighter (H)", svg: kitSvg(HI_SVG, true) };
+        if (v === "hi") return { name: "Highlighter", title: "Highlighter (H): freehand", svg: kitSvg(HI_SVG, true) + '<span class="lw">Freehand</span>' };
+        if (v.slice(0, 2) === "w:") return wordItem(v);
         return { name: FORMS[v].name, title: (SIMPLE_SHAPES.indexOf(v) >= 0 ? "Shapes (S) · " : "Pen (D) · ") + (COARSE && FORMS[v].touch || FORMS[v].title), svg: kitSvg(FORMS[v].svg, true) };
       },
       pick: function (v) {
+        if (v.slice(0, 2) === "w:") { setWords(v.slice(2)); return; }
+        if (v === "hi") state.words.on = "";
         var ink = v === "hi" ? "hi" : SIMPLE_SHAPES.indexOf(v) >= 0 ? "shape" : "pen", f = v === "hi" ? "free" : v;
         if (ink === "pen") state.simplePen = f;
         if (ink === "shape") state.simpleShape = f;
@@ -9784,7 +9921,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         if (state.pen.form !== f) setForm(f); else sync();
         render();
       },
-      fill: function (k, v) { if (k) state.simpleShape = v; else state.simplePen = v; } });
+      fill: function (k, v) { if (k === 1) state.words.on = v === "hi" ? "" : v.slice(2); else if (k) state.simpleShape = v; else state.simplePen = v; } });
     simplePlace($("simpleRow2"), [e.text, e.meas, e.erase, e.move]);
     $("simpleRow2").setAttribute("aria-label", "More tools");
     e.note.setAttribute("aria-pressed", String(t === "note"));
@@ -9795,7 +9932,12 @@ body.side-right.rulers .sidecard { left: 32px; }
     // what the tool in hand takes
     var r3 = $("simpleRow3");
     var dHome = $("simplePanel").querySelector(".tbar");
-    if (drawing) {
+    if (drawing && wm) {
+      kitOne(e.col, { sig: "w|" + wm, kind: "colour", fixed: [], options: Object.keys(COLORS), value: state.words.col[wm], flyLabel: "Colour", own: true,
+        pick: function (c) { state.words.col[wordsOn() || "hl"] = c; sync(); } });
+      simplePlace(r3, [e.col, e.words || (e.words = wordKeys("simpleWords"))]); wordKeys("simpleWords");
+      r3.setAttribute("aria-label", "Colour, and what is done to the words"); r3.hidden = false;
+    } else if (drawing) {
       kitOne(e.col, { sig: "d|" + kind, kind: "colour", fixed: [], options: Object.keys(COLORS), value: p.color, flyLabel: "Colour", own: true,
         pick: function (c) { state.pen.color = c; sync(); } });
       // (its menu: four widths, and under them a slider for any width between the ink's thinnest and widest, its
@@ -10372,6 +10514,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (cropping && cropping.act) { cropping.act = null; if (g) cropping.r = g.crop; }
     if (redacting && redacting.act) { var bi = redacting.boxes.indexOf(redacting.act.box); if (bi >= 0) redacting.boxes.splice(bi, 1); redacting.act = null; }
     if (editing && editing.act) editing.act = null;
+    if (wordAct) { wordAct = null; render(); }
   }
   function twoPts() { return Array.from(touchPts.values()).slice(0, 2); }
   // the view now, and the image point between the fingers, which stays between them as they move
@@ -10978,14 +11121,14 @@ body.side-right.rulers .sidecard { left: 32px; }
     return pg.redact.some(function (b) { return inv.x > b.x + e && inv.y > b.y + e && inv.x < b.x + b.w - e && inv.y < b.y + b.h - e; });
   }
   // Before a dimension, a shape or a straight line is begun: whether its start would snap, so the small square shows it
-  function startsOnSnap() { return state.tool === "measure" ? state.measMode !== "count" : state.tool === "draw" && (state.pen.form !== "free" || state.ortho); }
+  function startsOnSnap() { return wordsOn() ? false : state.tool === "measure" ? state.measMode !== "count" : state.tool === "draw" && (state.pen.form !== "free" || state.ortho); }
   function hoverSnap(p) {
     var c = p && startsOnSnap() && p.x >= 0 && p.y >= 0 && p.x <= state.w && p.y <= state.h ? cornerNear(p.x, p.y) : null;
     if (String(c) !== String(takeIdle)) { takeIdle = c; render(); }
   }
   function snapPts(s) {
     var p = s.points;
-    if (s.erase || !p || !p.length) return null;
+    if (s.erase || s.word || !p || !p.length) return null;
     if (s.ang) return p;
     if (s.dim) return [p[0], p[p.length - 1]];
     if (s.take) return s.take === "count" ? null : p.concat.apply(p, s.holes || []);
@@ -12307,7 +12450,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         history.pop();
       }
       // once there is no ink left, the eraser's passes have nothing to rub out
-      if (!state.strokes.some(function (s) { return !s.erase && !s.dim && !s.take; })) state.strokes = state.strokes.filter(function (s) { return !s.erase; });
+      if (!state.strokes.some(function (s) { return !s.erase && !s.dim && !s.take && !s.word; })) state.strokes = state.strokes.filter(function (s) { return !s.erase; });
       canvas.style.cursor = "crosshair";
       sync(); render();
       return;
@@ -12374,7 +12517,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var q = [p.x, p.y];
     for (var i = state.strokes.length - 1; i >= 0; i--) {
       var st = state.strokes[i];
-      if (st.erase) continue;
+      if (st.erase || st.word) continue;
       var runs = st.take ? takeRuns(st) : st.left || [flatten(st)], reach = inkHalf(st) + 6 / view.s;
       for (var r = 0; r < runs.length; r++) {
         var flat = runs[r];
@@ -12384,7 +12527,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     }
     // then the inside of a filled shape or an area, which lies under the lines as its colour lies under the ink
     for (i = state.strokes.length - 1; i >= 0; i--) if (filledAt(state.strokes[i], q) || (state.strokes[i].take === "area" && inArea(q, state.strokes[i]))) return i;
-    return -1;
+    return wordsAt(p);      // (and the words marked, under them all)
   }
   // is q inside a filled shape (one not rubbed out)?
   function filledAt(s, q) { return !!s.fill && !s.erase && closedShape(s) && inRing(q, flatten(s)); }
@@ -12599,6 +12742,10 @@ body.side-right.rulers .sidecard { left: 32px; }
           add(menuItem(ds.ang ? "Delete this angle" : "Delete this dimension", "", function () {
             snapshot(); state.strokes.splice(state.strokes.indexOf(ds), 1); sync(); render(); status((ds.ang ? "Angle" : "Dimension") + " deleted. Undo brings it back.");
         }, { danger: true }));
+      } else if (si >= 0 && state.strokes[si].word) {
+        var ws = state.strokes[si];
+        add(menuItem("Comment on this…", "", function () { commentOn(ws); }));
+        add(menuItem("Delete this " + WORDS[ws.word].noun, "", function () { dropWords(ws); }, { danger: true }));
       } else if (si >= 0) {
         // the selected curve's or polyline's point (with Move on): delete it; it keeps two at least
         var ls = state.strokes[si], lcn = state.tool === "move" && ls === takePicked() ? takeCorner(ls, p, lastTouch) : null;
@@ -12693,6 +12840,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       return;
     }
     if (editing && e.key === "Escape" && !document.querySelector(".modal.open") && $("menu").hidden) { e.preventDefault(); endEditText(); if (state.tool === "pdf") pdfTextOff = true; status("Done editing text."); return; }
+    if (wordsOn() && e.key === "Escape" && !document.querySelector(".modal.open") && $("menu").hidden) { e.preventDefault(); if (wordAct) { wordAct = null; render(); } else setWords(""); return; }
     if (areaSel && e.key === "Escape" && !document.querySelector(".modal.open")) { e.preventDefault(); endAreaSel(); status("No area selected."); return; }
     if (redacting && !document.querySelector(".modal.open") && (e.key === "Enter" || e.key === "Escape" || e.key === "Backspace" || e.key === "Delete")) {
       e.preventDefault();
@@ -14381,6 +14529,222 @@ body.side-right.rulers .sidecard { left: 32px; }
     openTxtEdit(editTarget(p), p);
   }, true);
 
+  // ----- Marking the PDF's words: highlight, underline, strike through -----
+  // With the Highlighter, one of the three under "On the PDF's words" (in Simple and on a phone, in the corner menu of
+  // the Highlighter's key): a drag from a word to a word marks those and what lies between, a click marks one word, or
+  // takes the mark it is in off again. Whole words are taken, so a drag need not be exact. What lies between goes by
+  // where the words are, not by the order the PDF has them in, which on a drawing can be any: the lines are put
+  // together from the runs of letters, the lines under each other into columns, and a drag stays in its column, unless
+  // it ends in another.
+  state.words = { on: "", col: { hl: "yellow", ul: "blue", st: "red" }, slots: ["yellow", "green", "red", "blue"] };
+  var wordAct = null;        // the drag going on: { pg, from, to, moved, anchor, got }
+  // which of the three the left button does now, or ""
+  function wordsOn() { return state.words && state.words.on && state.tool === "draw" && inkKind() === "hi" ? state.words.on : ""; }
+  function setWords(k) {
+    takeEnd();
+    if (wordAct) wordAct = null;
+    state.words.on = k;
+    if (k && (state.tool !== "draw" || inkKind() !== "hi")) { setTool("draw"); setInk("hi"); }
+    setTool("draw"); canvas.style.cursor = "crosshair";
+    wordsReady();
+    status(!k ? "Highlighter: freehand again." : !canEditText() ? WORDS[k].name + " works on a PDF's pages: this one is a picture or a blank page."
+      : WORDS[k].name + ": drag over the PDF's words, or " + (COARSE ? "tap" : "click") + " one. " + (COARSE ? "Tap" : "Click") + " it again to take the mark off.");
+  }
+  // the words of the page on show, read ahead, so that a press finds them
+  function wordsReady() {
+    var pg = doc ? doc.pages[doc.cur] : null;
+    if (!pg || !pg.proxy) return Promise.resolve(null);
+    return pageWords(pg).then(function (t) { pg.wordText = t; return t; }, function () { return null; });
+  }
+  // The page's words laid out: groups of one direction, each { u, v (along the words and up), lines: [{ a0, a1 (along),
+  // v, size, block, words: [{ a0, a1, lo, hi, s }] }] }, its lines from the top down. In the PDF's points.
+  function layWords(pg) {
+    var t = pg.wordText, edits = pageEdits(pg), groups = [], vp = pageViewport(pg);
+    if (!t) return groups;
+    var covers = edits.filter(function (ed) { return ed.cover; }).map(function (ed) { return coverQuad(ed.cover); }), m = baseMatrix(pg, pg.k);
+    var black = (pg.redact || []).map(function (r) { return [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].map(function (p) { return [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]]; }); });
+    var put = function (R, own) {
+      var mid = [R.x + R.u[0] * R.w / 2 + R.v[0] * R.size * 0.3, R.y + R.u[1] * R.w / 2 + R.v[1] * R.size * 0.3], q = vp.convertToViewportPoint(mid[0], mid[1]);
+      // (not those cropped away, redacted, or covered by Edit text)
+      if (q[0] < 0 || q[1] < 0 || q[0] > pg.w || q[1] > pg.h || black.some(function (b) { return inQuad(b, q[0], q[1]); }) || (!own && covers.some(function (c) { return inQuad(c, mid[0], mid[1]); }))) return;
+      var g = groups.filter(function (x) { return x.u[0] * R.u[0] + x.u[1] * R.u[1] > 0.999; })[0];
+      if (!g) { var n = [-R.u[1], R.u[0]]; if (n[0] * R.v[0] + n[1] * R.v[1] < 0) n = [-n[0], -n[1]]; groups.push(g = { u: R.u, v: n, runs: [], lines: [] }); }
+      g.runs.push({ R: R, a: R.x * g.u[0] + R.y * g.u[1], v: R.x * g.v[0] + R.y * g.v[1] });
+    };
+    t.runs.forEach(function (R) { put(R, false); });
+    edits.forEach(function (ed) {
+      if (!ed.text) return;
+      var an = ed.angle || 0;
+      ctx.save(); ctx.font = editFont(ed, 100); var w = ctx.measureText(ed.text).width / 100 * ed.size; ctx.restore();
+      put({ str: ed.text, x: ed.x, y: ed.y, u: [Math.cos(an), Math.sin(an)], v: [-Math.sin(an), Math.cos(an)], size: ed.size, w: w, asc: 0.8, desc: -0.2, font: editFamily(ed) }, true);
+    });
+    groups.forEach(function (g) {
+      // runs on one height a row; a row cut where there is a wide gap: its lines
+      var rows = [];
+      g.runs.sort(function (a, b) { return b.v - a.v; }).forEach(function (r) {
+        var row = rows[rows.length - 1];
+        if (row && Math.abs(row.v - r.v) < Math.min(row.size, r.R.size) * 0.35) row.runs.push(r); else rows.push({ v: r.v, size: r.R.size, runs: [r] });
+      });
+      rows.forEach(function (row) {
+        var line = null;
+        row.runs.sort(function (a, b) { return a.a - b.a; }).forEach(function (r) {
+          var z = r.R.size;
+          if (!line || r.a - line.a1 > Math.max(z, line.size) * 1.5 || z > line.size * 1.6 || line.size > z * 1.6) g.lines.push(line = { a0: r.a, a1: r.a, v: r.v, size: z, runs: [] });
+          line.runs.push(r); line.a1 = Math.max(line.a1, r.a + r.R.w); line.size = Math.max(line.size, z);
+        });
+      });
+      // lines under each other, of a size and sharing some of their width: a column
+      var open = [], n = 0;
+      g.lines.forEach(function (l, i) {
+        l.i = i;
+        open = open.filter(function (o) { return o.v - l.v < o.size * 2.4; });
+        var best = null;
+        open.forEach(function (o, k) {
+          if (o.v - l.v < o.size * 0.35 || Math.min(o.a1, l.a1) - Math.max(o.a0, l.a0) <= 0 || l.size > o.size * 1.3 || o.size > l.size * 1.3) return;
+          if (best == null || o.v < open[best].v) best = k;
+        });
+        if (best == null) l.block = n++; else { l.block = open[best].block; open.splice(best, 1); }
+        open.push(l);
+      });
+    });
+    return groups;
+  }
+  // a line's words, cut out when first asked for
+  function lineWords(l) {
+    if (l.words) return l.words;
+    l.words = [];
+    var end = null;
+    l.runs.forEach(function (r) {
+      var R = r.R, str = R.str, re = /\S+/g, w;
+      ctx.save(); ctx.font = "100px " + R.font;
+      var all = ctx.measureText(str).width || 1, at = function (n) { return r.a + R.w * ctx.measureText(str.slice(0, n)).width / all; };
+      // (letters that read from the right: the run as one, as its words lie the other way round)
+      if (/[\u0590-\u08FF]/.test(str)) re = /\S[\s\S]*\S|\S/g;
+      var lo = clamp(R.desc, -0.3, -0.18) * R.size + r.v, hi = clamp(R.asc, 0.72, 0.95) * R.size + r.v;
+      while ((w = re.exec(str))) {
+        var o = { a0: at(w.index), a1: at(w.index + w[0].length), lo: lo, hi: hi, s: w[0] }, last = l.words[l.words.length - 1];
+        // (a word the PDF has in pieces is one word)
+        if (last && !w.index && end === true && o.a0 - last.a1 < R.size * 0.12) { last.a1 = o.a1; last.s += o.s; last.lo = Math.min(last.lo, lo); last.hi = Math.max(last.hi, hi); }
+        else l.words.push(o);
+      }
+      end = !/\s$/.test(str);
+      ctx.restore();
+    });
+    return l.words;
+  }
+  // the word nearest to a point of the page (in its pixels), no further than reach times the letters' size from it:
+  // { g, l (its line), k (its place in it), d (how far, 0 on it) }, or null. only: words of this direction
+  function wordNear(groups, pg, p, reach, only) {
+    var q = pageViewport(pg).convertToPdfPoint(p[0], p[1]), best = null;
+    (only ? [only] : groups).forEach(function (g) {
+      var a = q[0] * g.u[0] + q[1] * g.u[1], v = q[0] * g.v[0] + q[1] * g.v[1];
+      g.lines.forEach(function (l) {
+        var z = l.size, dv = Math.max(l.v - z * 0.25 - v, v - l.v - z * 0.9, 0), da = Math.max(l.a0 - a, a - l.a1, 0), d = Math.hypot(da, dv * (only ? 3 : 1)) / (only ? 1 : z);
+        if (d > reach || (best && d >= best.d)) return;
+        var ws = lineWords(l), k = 0, kd = Infinity;
+        ws.forEach(function (w, i) { var wd = Math.max(w.a0 - a, a - w.a1, 0); if (wd < kd) { kd = wd; k = i; } });
+        if (ws.length) best = { g: g, l: l, k: k, d: d, a: a };
+      });
+    });
+    return best;
+  }
+  // the words from one to another: { points: the corners of a box round each line of them, in the page's pixels, quote }
+  function wordsFrom(pg, A, B) {
+    var g = A.g, first = A, last = B, take = [], vp = pageViewport(pg), points = [], said = [];
+    if (A.l === B.l ? B.k < A.k : Math.abs(A.l.v - B.l.v) < A.l.size * 0.35 ? B.l.a0 < A.l.a0 : B.l.v > A.l.v) { first = B; last = A; }
+    if (A.l === B.l) take.push([A.l, first.k, last.k]);
+    else {
+      var x0 = Math.min(A.a, B.a), x1 = Math.max(A.a, B.a), one = A.l.block === B.l.block;
+      g.lines.forEach(function (l) {
+        if (l === first.l) take.push([l, first.k, Infinity]);
+        else if (l === last.l) take.push([l, 0, last.k]);
+        else if (one ? l.block === A.l.block && l.i > first.l.i && l.i < last.l.i
+                     : l.v <= first.l.v + first.l.size * 0.35 && l.v >= last.l.v - last.l.size * 0.35 && l.a1 > x0 && l.a0 < x1) take.push([l, 0, Infinity]);
+      });
+    }
+    take.forEach(function (o) {
+      var ws = lineWords(o[0]).slice(o[1], o[2] + 1);
+      if (!ws.length) return;
+      var a0 = ws[0].a0, a1 = ws[ws.length - 1].a1, lo = Math.min.apply(null, ws.map(function (w) { return w.lo; })), hi = Math.max.apply(null, ws.map(function (w) { return w.hi; }));
+      [[a0, lo], [a1, lo], [a1, hi], [a0, hi]].forEach(function (c) { var r = vp.convertToViewportPoint(g.u[0] * c[0] + g.v[0] * c[1], g.u[1] * c[0] + g.v[1] * c[1]); points.push([r[0], r[1]]); });
+      said.push(ws.map(function (w) { return w.s; }).join(" "));
+    });
+    return points.length ? { points: points, quote: said.join(" ").slice(0, MK.text) } : null;
+  }
+  function dropWords(s) {
+    snapshot(); state.strokes.splice(state.strokes.indexOf(s), 1); sync(); render();
+    status(WORDS[s.word].name + " taken off. Undo brings it back.");
+  }
+  function wordMove(e) {
+    var a = wordAct, p = toImg(e);
+    a.to = [clamp(p.x, 0, state.w), clamp(p.y, 0, state.h)];
+    if (!a.moved && Math.hypot(e.clientX - a.sx, e.clientY - a.sy) > 4) a.moved = true;
+    if (!a.groups) { if (!a.pg.wordText) return; a.groups = layWords(a.pg); }
+    // (a press just beside the words begins at the nearest; one further off, at the first word the drag comes to)
+    if (!a.anchor) a.anchor = wordNear(a.groups, a.pg, a.from, COARSE ? 1.2 : 0.6) || wordNear(a.groups, a.pg, a.to, 0.1);
+    if (!a.anchor) return;
+    var b = a.moved ? wordNear(a.groups, a.pg, a.to, Infinity, a.anchor.g) : a.anchor;
+    a.got = b && wordsFrom(a.pg, a.anchor, b);
+  }
+  stage.addEventListener("pointerdown", function (e) {
+    var k = wordsOn();
+    if (!k || e.target !== canvas || e.button !== 0 || wheelOpen || spaceDown || !state.img) return;
+    if (cropping || redacting || picCropping || comparing) return;
+    if (hit(toImg(e))) return;        // a note is picked up, as with any tool
+    e.stopPropagation(); e.preventDefault();
+    var pg = doc ? doc.pages[doc.cur] : null, p = toImg(e);
+    if (!pg || !pg.proxy) { status(WORDS[k].name + " works on a PDF's pages: this one is a picture or a blank page."); return; }
+    wordAct = { pg: pg, from: [p.x, p.y], to: [p.x, p.y], moved: false, sx: e.clientX, sy: e.clientY };
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
+    if (!pg.wordText) wordsReady();
+    wordMove(e); render();
+  }, true);
+  stage.addEventListener("pointermove", function (e) {
+    if (wordAct) { e.stopPropagation(); wordMove(e); render(); return; }
+    if (!wordsOn() || e.target !== canvas || drag || wheelOpen || spaceDown || e.pointerType === "touch" || cropping || redacting || comparing) return;
+    var p = toImg(e), pg = doc ? doc.pages[doc.cur] : null;
+    if (hit(p)) return;
+    e.stopPropagation();
+    if (pg && pg.proxy && !pg.wordText && !pg.wordAsked) { pg.wordAsked = true; wordsReady(); }
+    canvas.style.cursor = pg && pg.proxy ? "text" : "not-allowed";
+  }, true);
+  var wordUp = function (e) {
+    if (!wordAct) return;
+    e.stopPropagation();
+    var a = wordAct, k = wordsOn();
+    if (e.type === "pointercancel" || !k || !doc || doc.pages[doc.cur] !== a.pg) { wordAct = null; render(); return; }
+    // (a page whose words are still being read: the drag is finished once they are)
+    if (!a.pg.wordText) {
+      wordAct = null;
+      wordsReady().then(function (t) { if (t && doc && doc.pages[doc.cur] === a.pg && wordsOn() === k) { wordAct = a; wordMove(e); wordAct = null; wordsDone(a, k); } });
+      return;
+    }
+    wordMove(e); wordAct = null;
+    wordsDone(a, k);
+  };
+  function wordsDone(a, k) {
+    var w = WORDS[k], at = a.moved ? -1 : wordsAt({ x: a.from[0], y: a.from[1] }, k);
+    if (at >= 0) { dropWords(state.strokes[at]); return; }
+    if (!a.got) {
+      render();
+      status(a.pg.wordText.runs.length ? "No words there: " + (a.moved ? "drag over" : COARSE ? "tap" : "click") + " the PDF's own words. For anything else, use the Highlighter freehand."
+        : "This page is a picture, with no words in it to mark. Use the Highlighter freehand.");
+      return;
+    }
+    snapshot();
+    // marks of the same kind these lie over are replaced, unless something was said of them
+    var s = madeBy({ word: k, color: state.words.col[k], points: a.got.points, quote: a.got.quote, at: Date.now() });
+    state.strokes = state.strokes.filter(function (o) {
+      return !(o.word === k && !o.say && !(o.talk && o.talk.length) && wordQuads(o).every(function (q) { var c = quadMid(q); return wordQuads(s).some(function (n) { return inQuad(n, c[0], c[1]); }); }));
+    });
+    state.strokes.push(s);
+    sync(); render();
+    var t = s.quote.length > 40 ? s.quote.slice(0, 38).trim() + "…" : s.quote;
+    status(w.did + " “" + t + "”. It is listed in Comments.");
+  }
+  stage.addEventListener("pointerup", wordUp, true);
+  stage.addEventListener("pointercancel", wordUp, true);
+
   // ----- Compare: this document against another version of it, page by page -----
   // Both pages are drawn at about 1400 px and compared; the areas that differ are ringed in magenta. Show other
   // puts the other file's page in place of this one; Mark with clouds puts a red revision cloud round each change.
@@ -15372,7 +15736,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var heard = {}, asked = cmtForm && cmtForm.it;
     list.forEach(function (c) { if (c.to && ownIds[c.to] && (!c.hidden || c.state)) heard[ownIds[c.to]] = true; });
     pageStrokes(pg).forEach(function (s) {
-      if (s.erase || !(s.say || (s.talk && s.talk.length) || s === asked || (s.cid && heard[s.cid]))) return;
+      if (s.erase || !(s.word || s.say || (s.talk && s.talk.length) || s === asked || (s.cid && heard[s.cid]))) return;
       var b = boxOfNums([].concat.apply([], s.points.map(function (q) { return [q[0], q[1]]; }))), row = { mark: s, replies: [], y: b[1], x: b[0] };
       rows.push(row); if (s.cid) byCid[s.cid] = row;
     });
@@ -15991,6 +16355,13 @@ body.side-right.rulers .sidecard { left: 32px; }
     var heads = !s.shape || (byPoints(s) && !s.closed) ? [headOk(s.start), headOk(s.end)] : ["", ""], o;
     if (s.shape === "arrow") heads = ["", "arrow"];
     var thin = function (list) { var out = [], gap = Math.max(1.5, lw * 0.5), q = null; list.forEach(function (p, i) { if (!q || i === list.length - 1 || Math.hypot(p[0] - q[0], p[1] - q[1]) >= gap) { out.push(p); q = p; } }); return out; };
+    if (s.word) {
+      // (the corners in the order PDF programs read them: top left, top right, bottom left, bottom right)
+      var qp = []; wordQuads(s).forEach(function (q) { qp = qp.concat(at(q[3][0], q[3][1]), at(q[2][0], q[2][1]), at(q[0][0], q[0][1]), at(q[1][0], q[1][1])); });
+      o = { kind: WORDS[s.word].pdf, pts: to(P), name: s.word === "st" ? "Strikethrough" : WORDS[s.word].name, d: { QuadPoints: qp.map(r4), C: markColor(s) } };
+      if (s.word === "hl") o.d.CA = HI_ALPHA;
+      return o;
+    }
     if (s.ang) o = { kind: "PolyLine", pts: to(P), own: true, name: "Angle" };
     else if (s.dim) o = { kind: "Line", pts: to([P[0], P[P.length - 1]]), own: true, name: "Dimension", d: { IT: "LineDimension", LE: ["Slash", "Slash"], Cap: true } };
     else if (s.take === "area") o = { kind: "Polygon", pts: to(P), own: true, name: "Area", d: { IT: "PolygonDimension" } };
@@ -16036,6 +16407,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   // the words a line carries as a comment: those written on it in another program (say), or what it measures
   function markWords(s) {
     if (typeof s.say === "string") return s.say;
+    if (s.word) return s.quote || "";
     if (s.ang) return typeof angleText === "function" ? angleText(s) : "";
     if (s.dim) return lengthText(dimLen(s));
     if (!s.take) return "";
@@ -16062,7 +16434,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var c = pdfNums(L, dict, "C");
     if (!s.take && c && c.length === 3 && numsDiffer(c, g.d.C, 0.006)) s.color = "#" + c.map(function (v) { return ("0" + Math.round(clamp(v, 0, 1) * 255).toString(16)).slice(-2); }).join("");
     var bs = dict.lookup(N("BS")), w = bs instanceof L.PDFDict ? bs.lookup(N("W")) : null;
-    if (!s.take && !s.dim && w instanceof L.PDFNumber && w.asNumber() > 0 && Math.abs(w.asNumber() / g.d.BS.W - 1) > 0.02) s.width = clamp(s.width * w.asNumber() / g.d.BS.W, PEN_MIN, PEN_MAX);
+    if (!s.take && !s.dim && !s.word && w instanceof L.PDFNumber && w.asNumber() > 0 && Math.abs(w.asNumber() / g.d.BS.W - 1) > 0.02) s.width = clamp(s.width * w.asNumber() / g.d.BS.W, PEN_MIN, PEN_MAX);
     var old = [].concat.apply([], g.pts), now = key && sub === N(g.kind) ? pdfNums(L, dict, key) : null, r = pdfNums(L, dict, "Rect");
     if (r && r.length === 4) r = boxOfNums(r);
     var shift = function (dx, dy) { return function (x, y) { var q = at(x, y); return back(q[0] + dx, q[1] + dy); }; };
@@ -16153,16 +16525,16 @@ body.side-right.rulers .sidecard { left: 32px; }
           // as it was last written, it keeps the time it was written; changed, it is changed now
           var was = pdfText(L, dict.lookup(N("Contents"))), wasM = dict.get(N("M")), wasR = pdfNums(L, dict, "Rect");
           dropLook(L, cx, dict);
-          ["CL", "T", "CreationDate", "IT", "LE", "RD", "DS", "RC", "BS", "BE", "Border", "IC", "CA", "C", "DA", "Q", "L", "Vertices", "InkList", "Measure", "Cap", "CP", "Contents", "Rotation"].forEach(function (key) { dict.delete(N(key)); });
+          ["CL", "T", "CreationDate", "IT", "LE", "RD", "DS", "RC", "BS", "BE", "Border", "IC", "CA", "C", "DA", "Q", "L", "Vertices", "QuadPoints", "InkList", "Measure", "Cap", "CP", "Contents", "Rotation"].forEach(function (key) { dict.delete(N(key)); });
           Object.keys(d).forEach(function (key) { dict.set(N(key), cx.obj(d[key])); });
           dict.set(N("M"), (was || "") === (words || "") && wasM && (o.text || !numsDiffer(wasR, d.Rect, 0.06)) ? wasM : L.PDFString.of(now));
           mine.delete(cid); refs.push(old.ref); madeAs[cid] = old.ref;
         };
         // its look: a stream of its own over rect, with the pictures and the see-through settings it names
-        var look = function (ops, rect, pics, alphas) {
+        var look = function (ops, rect, pics, alphas, blend) {
           var res = {}, a;
           if (pics) res.XObject = pics;
-          for (a in alphas || {}) { res.ExtGState = res.ExtGState || {}; res.ExtGState[a] = { CA: alphas[a], ca: alphas[a] }; }
+          for (a in alphas || {}) { res.ExtGState = res.ExtGState || {}; res.ExtGState[a] = { CA: alphas[a], ca: alphas[a] }; if (blend) res.ExtGState[a].BM = blend; }
           var make = ops.length > 400 ? cx.flateStream : cx.stream;
           return cx.register(make.call(cx, ops, { Type: "XObject", Subtype: "Form", BBox: rect, Resources: res }));
         };
@@ -16174,7 +16546,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         var go = Promise.resolve(), step = function (fn) { go = go.then(fn); };
         // the lines, in the order they are painted: areas under the pen's, then dimensions, lengths and counts
         var strokes = flat.has(pg) ? [] : withPage(pg, function () { return nameMarks(state.strokes, used, free); });
-        var rank = function (s) { return s.take === "area" ? 0 : s.dim ? 2 : s.take ? 3 : 1; }, rubs = [];
+        var rank = function (s) { return s.word ? -1 : s.take === "area" ? 0 : s.dim ? 2 : s.take ? 3 : 1; }, rubs = [];
         // the eraser's passes, each with the box it covers, so a line far from one is not looked at closely
         withPage(pg, function () { strokes.forEach(function (s, j) { if (s.erase) { var b = boxOfNums([].concat.apply([], s.points.map(function (q) { return [q[0], q[1]]; }))), r = (s.r || 0) * Math.SQRT2; rubs.push({ s: s, j: j, b: [b[0] - r, b[1] - r, b[2] + r, b[3] + r] }); } }); });
         strokes.map(function (s, j) { return { s: s, j: j }; }).filter(function (o) { return !o.s.erase; })
@@ -16182,13 +16554,15 @@ body.side-right.rulers .sidecard { left: 32px; }
             var s = o.s;
             step(function () {
               var got = withPage(pg, function () {
-                var bx = s.dim || s.take || !rubs.length ? null : inkBox(s, penPx(s));
+                var bx = s.dim || s.take || s.word || !rubs.length ? null : inkBox(s, penPx(s));
                 var over = bx ? rubs.filter(function (e) { return e.j > o.j && e.b[0] <= bx[2] && e.b[2] >= bx[0] && e.b[1] <= bx[3] && e.b[3] >= bx[1] && rubsOut(e.s, [s]); }).map(function (e) { return e.s; }) : [];
                 var l = markLook(s, M, k, over);
                 return l && { look: l, shape: markShape(s, at, k), words: markWords(s) };
               });
               if (!got) return;
               var d = got.shape.d, lk = got.look, pics = {}, pen = lk.pen, rect, ops;
+              // (marked words: its place holds the words, not only the line under or through them)
+              if (pen && s.word) { var wb = boxOfNums([].concat.apply([], got.shape.pts)); pen.box = [Math.min(pen.box[0], wb[0]), Math.min(pen.box[1], wb[1]), Math.max(pen.box[2], wb[2]), Math.max(pen.box[3], wb[3])]; }
               if (pen) { rect = [Math.floor(pen.box[0] * 100) / 100, Math.floor(pen.box[1] * 100) / 100, Math.ceil(pen.box[2] * 100) / 100, Math.ceil(pen.box[3] * 100) / 100]; ops = pen.ops.join("\n"); }
               else { var p = spot(lk.x, lk.y, lk.canvas.width, lk.canvas.height); rect = p.rect; ops = "q " + p.m + " /P Do Q"; }
               return (pen ? pen.words : [{ name: "P", canvas: lk.canvas, color: lk.color }]).reduce(function (c, w) {
@@ -16200,7 +16574,7 @@ body.side-right.rulers .sidecard { left: 32px; }
                   var b = boxOfNums([].concat.apply([], got.shape.pts));
                   d.RD = [b[0] - rect[0], b[1] - rect[1], rect[2] - b[2], rect[3] - b[3]].map(function (v) { return r4(Math.max(0, v)); });
                 }
-                d.AP = { N: look(ops, rect, pics, pen && pen.alphas) };
+                d.AP = { N: look(ops, rect, pics, pen && pen.alphas, s.word ? "Multiply" : "") };
                 write(s.cid, d, { who: s.who || s.by || "", at: s.at, talk: s.talk }, got.words || null);
               });
             });
@@ -18920,7 +19294,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var out = [];
     strokes.forEach(function (s) {
       if (s.erase) { if (rubsOut(s, out)) out.push(s); return; }
-      if (!s.left || s.dim || s.take || s.shape || s.dash === "cloud") { out.push(s); return; }
+      if (!s.left || s.dim || s.take || s.word || s.shape || s.dash === "cloud") { out.push(s); return; }
       // (each piece a comment of its own in the PDF: the first keeps the line's name there, the rest one made from it)
       piecesOf(s).forEach(function (piece, i) { if (s.cid) piece.cid = i ? s.cid + "p" + i : s.cid; piece.say = i ? undefined : s.say; piece.talk = i ? undefined : s.talk; out.push(piece); });
     });
@@ -18939,7 +19313,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var size = Math.max(1, r), grid = new Map();
     path.forEach(function (q) { var key = Math.floor(q[0] / size) + "," + Math.floor(q[1] / size); if (!grid.has(key)) grid.set(key, []); grid.get(key).push(q); });
     return before.some(function (s) {
-      if (s.erase || s.dim || s.take) return false;
+      if (s.erase || s.dim || s.take || s.word) return false;
       var lw = penPx(s), wide = !!(s.shape || s.dash === "cloud" || s.dash === "break" || s.end || s.start), reach = r + inkHalf(s) + gap / 2 + 1;
       var pad = reach + (wide ? Math.max(lw * 8, refMin() / 20) : 0), pts = flatten(s), j, near = false;
       for (j = 0; j < pts.length && !near; j++) near = pts[j][0] >= x0 - pad && pts[j][0] <= x1 + pad && pts[j][1] >= y0 - pad && pts[j][1] <= y1 + pad;
@@ -19338,6 +19712,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       // an eraser's tip is round or square; a line's any brush there is (TIPS)
       if (has(s, "tip")) o.tip = oneOf(s.tip, o.erase ? ["round", "square"] : TIPS);
       if (o.erase) { o.r = num(s.r, 0, C); return o; }
+      if (has(s, "word")) { o.word = oneOf(s.word, WORD_KEYS); if (o.points.length % 4) bad(); if (has(s, "quote")) o.quote = str(s.quote, MK.text); }
       if (has(s, "dim")) o.dim = bool(s.dim);
       if (has(s, "ang")) { o.ang = bool(s.ang); if (o.ang && (!o.dim || o.points.length !== 3)) bad(); if (!o.ang) delete o.ang; }
       if (has(s, "take")) { o.take = oneOf(s.take, ["area", "len", "count"]); o.g = str(s.g, 12); if (!/^g\d{1,9}$/.test(o.g)) bad(); }
@@ -20056,7 +20431,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var groups = liveGroups().map(function (g) { var o = { id: g.id, name: g.name, kind: g.kind, color: g.color }; if (g.kind === "count") { o.mark = g.mark || "circle"; if (g.pre) o.pre = g.pre; } else if (g.h > 0) o.h = g.h; if (cleanVals(g.vals)) o.vals = cleanVals(g.vals); return o; });
     var text = JSON.stringify({ v: 7, ink: inkKind(), inks: inks, eraser: state.eraser,
                                 title: state.title, office: { initials: state.office.initials, name: state.office.name, me: state.office.me || "" }, ownStamps: state.ownStamps,
-                                style: withUi(state.style, state.noteUi), textStyle: withUi(state.textStyle, state.textUi), font: state.font, bold: !!state.bold, italic: !!state.italic, caps: state.caps, noteNums: !!state.noteNums, dim: state.dim, unit: state.unit, showLen: !!state.showLen, ortho: !!state.ortho, snap: state.snap !== false, rulers: !!state.rulers, side: state.side === "right" ? "right" : "left",
+                                style: withUi(state.style, state.noteUi), textStyle: withUi(state.textStyle, state.textUi), font: state.font, bold: !!state.bold, italic: !!state.italic, caps: state.caps, noteNums: !!state.noteNums, dim: state.dim, words: { col: state.words.col, slots: state.words.slots }, unit: state.unit, showLen: !!state.showLen, ortho: !!state.ortho, snap: state.snap !== false, rulers: !!state.rulers, side: state.side === "right" ? "right" : "left",
                                 ratio: state.ratio, eraserTip: state.eraserTip, wheelErase: !!state.wheelErase, own: state.ownColor || "", strip: state.stripW || 0, stripFolded: !!state.stripFolded,
                                 pagesAt: pagesAt(), stripH: state.stripH || 0,
                                 measMode: state.measMode, groups: groups, groupSeq: state.groupSeq, tcols: tcols(), tcolSeq: state.tcolSeq, takeSel: state.takeSel, takeLab: state.takeLab, takeSlots: state.takeSlots,
@@ -20155,6 +20530,11 @@ body.side-right.rulers .sidecard { left: 32px; }
     }
     // the dimension's colour, its two slots and the label size; the group colour row's slots; Measure's More
     var slots2 = function (v, dflt) { v = Array.isArray(v) ? v : []; return [validColor(v[0], dflt[0]), validColor(v[1], dflt[1])]; };
+    if (d.words && typeof d.words === "object") {
+      var wc = d.words.col && typeof d.words.col === "object" ? d.words.col : {}, wsl = Array.isArray(d.words.slots) ? d.words.slots : [];
+      WORD_KEYS.forEach(function (k) { state.words.col[k] = validColor(wc[k], state.words.col[k]); });
+      state.words.slots = state.words.slots.map(function (c, i) { return validColor(wsl[i], c); });
+    }
     if (d.dim && typeof d.dim === "object") state.dim = { color: validColor(d.dim.color, "red"), size: num(d.dim.size, 0.25, 4, 1), slots: slots2(d.dim.slots, ["blue", "green"]) };
     state.takeSlots = slots2(d.takeSlots, ["green", "magenta"]);
     state.measFold = d.measFold === true;
