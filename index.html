@@ -2358,7 +2358,8 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (!v) return outlineWith(f, "") + '<path d="M8 17 24 7" stroke-width="1.5"/>';
     if (v === "tint") return outlineWith(f, 'fill="currentColor" fill-opacity=".3"');
     if (v === "solid") return outlineWith(f, 'fill="currentColor"');
-    var id = "fillClip-" + f;
+    // (Simple's keys and the full panels' each clip by their own: one in a card out of sight does not clip)
+    var id = "fillClip-" + (simpleOn() ? "s-" : "") + f;
     return '<defs><clipPath id="' + id + '">' + outlineWith(f, 'stroke="none"') + "</clipPath></defs>" + outlineWith(f, "") + '<g clip-path="url(#' + id + ')">' + fillFace(v) + "</g>";
   }
   // a closed shape drawn with Shapes takes the ink's fill, and its fill colour when it has one
