@@ -9705,7 +9705,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   function docLine() {
     if (!state.img) return;
     var pg = doc ? doc.pages[doc.cur] : null, sh = sheetOf(pg), k = pageRatio(), el = $("docname");
-    var t = (pg ? doc.label + " · " + (doc.video ? pageName(doc.cur) : "page " + (doc.cur + 1) + " of " + doc.pages.length) : picName) + " · " + (sh ? sh.name || sh.mm : (pg ? pg.w : state.w) + " × " + (pg ? pg.h : state.h) + " px");
+    var t = (pg ? doc.label + (doc.video ? "" : " · page " + (doc.cur + 1) + " of " + doc.pages.length) : picName) + " · " + (sh ? sh.name || sh.mm : (pg ? pg.w : state.w) + " × " + (pg ? pg.h : state.h) + " px");
     t += k ? " · 1:" + ratioText(k) : sh ? " · no scale" : "";
     if (el.textContent !== t) el.textContent = t;
     el.title = sh ? sh.mm + (k ? " · scale 1:" + ratioText(k) : " · no scale set: type it or Calibrate, under Measure") : "";
