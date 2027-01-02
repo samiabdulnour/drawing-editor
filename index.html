@@ -869,6 +869,30 @@ kbd { font-family: var(--font-mono); font-size: var(--fs); border: 1px solid var
 #fixList mark { background: var(--chosen-tint); color: inherit; border-radius: 3px; padding: 0 2px; }
 .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 input[type="file"] { display: none; }
+/* A video's bar, along the foot of the window */
+#vidBar { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--chrome); border-top: 1px solid var(--divider); }
+#vidBar[hidden] { display: none; }
+#vidBar button { flex: none; width: 36px; height: 36px; padding: 0; justify-content: center; border-color: transparent; background: transparent; }
+#vidBar button:hover { background: var(--chosen-tint); }
+#vidPlay .stop, #vidPlay.on .go, #vidMute .w, #vidMute.on .x { display: none; }
+#vidPlay.on .stop, #vidMute.on .w { display: inline; }
+#vidTime { flex: none; margin: 0 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#vidNow { font-weight: 600; }
+#vidTrack { flex: 1; min-width: 80px; height: 36px; padding: 0 10px; cursor: pointer; touch-action: none; border-radius: 8px; }
+#vidTrack:focus { outline: none; }
+#vidTrack:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+#vidRail { position: relative; height: 100%; }
+#vidRail::before, #vidDone { content: ""; position: absolute; left: 0; top: 16px; height: 4px; border-radius: 2px; background: #c4c4c4; width: 100%; }
+#vidDone { background: var(--ink); width: 0; }
+#vidKnob { position: absolute; top: 9px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--chrome); pointer-events: none; }
+#vidMarks i { position: absolute; top: 12px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--chrome); pointer-events: none; }
+.vidsrc { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+@media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
+  #vidBar { gap: 0; padding: 2px 6px calc(2px + env(safe-area-inset-bottom, 0px)); }
+  #vidBar button { width: 40px; height: 40px; }
+  #vidBar #vidMute, #vidDur { display: none; }      /* (a phone has its own volume keys) */
+  #vidTime { margin: 0 2px 0 4px; }
+}
 /* Page strip, shown down the left side when a document is open (a PDF, or pages put together), folded away by its arrow;
    down the right or along the bottom with Options › Pages (below, with the column of tools) */
 #pages { border-right: 1px solid var(--divider); background: var(--chrome); overflow-y: auto; padding: 12px 10px; min-height: 0; }
@@ -1366,6 +1390,8 @@ body.side-right.rulers .sidecard { left: 32px; }
   #stripToggle { display: none; }
   #pageList { flex-direction: column; overflow: visible; }
   #pageList .thumb { width: 100%; height: auto; }
+  /* (a video's bar starts to the right of the tools' column, which reaches down over it) */
+  #vidBar { padding-left: calc(8px + var(--col3) + 26px); }
 }
 </style>
 </head>
@@ -1376,8 +1402,8 @@ body.side-right.rulers .sidecard { left: 32px; }
   <button id="installBtn" hidden title="Install Drawing Editor as an app: a window and an icon of its own, PDFs and pictures on your computer open with it, and it works with no connection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4 15.5v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Install app</button>
   <button id="simpleBtn" type="button" aria-pressed="false" title="Simple: every tool and its few settings in one card. Click again for every tool and setting">Simple</button>
   <button id="newBtn" title="Start a new markup on a fresh blank canvas. If there is markup now, it asks first.">New</button>
-  <label class="btn" for="file" title="Start a new markup from a render or a PDF (or drop one onto the stage). If there is markup on the page now, it asks first.">Open</label>
-  <input type="file" id="file" accept="image/*,application/pdf,.pdf" multiple>
+  <label class="btn" for="file" title="Start a new markup from a render, a PDF or a video (or drop one onto the stage). If there is markup on the page now, it asks first.">Open</label>
+  <input type="file" id="file" accept="image/*,application/pdf,.pdf,video/*" multiple>
   <input type="file" id="addFile" accept="image/*,application/pdf,.pdf">
   <input type="file" id="pagesFile" accept="image/*,application/pdf,.pdf" multiple hidden>
   <input type="file" id="cmpFile" accept="image/*,application/pdf,.pdf" hidden>
@@ -1474,9 +1500,9 @@ body.side-right.rulers .sidecard { left: 32px; }
     <div id="opening" role="status" aria-live="polite"><svg viewBox="-1.05 -1.05 2.1 2.1" aria-hidden="true"><path d="M0.226,1.000L-0.193,1.000L-0.096,0.463L0.096,0.463L0.226,1.000M-0.567,0.847L-0.867,0.548L-0.395,0.259L-0.259,0.395L-0.567,0.847M0.571,0.844L0.259,0.395L0.395,0.259L0.867,0.548L0.571,0.844M0.002,0.301C-0.015,0.301 -0.031,0.300 -0.048,0.297C-0.174,0.277 -0.277,0.174 -0.297,0.048C-0.326,-0.140 -0.184,-0.301 0.002,-0.301C0.005,-0.301 0.009,-0.301 0.012,-0.301C0.166,-0.295 0.295,-0.166 0.301,-0.012C0.306,0.162 0.171,0.301 0.002,0.301M1.000,0.197L0.463,0.096L0.463,-0.096L1.000,-0.226L1.000,0.197M-1.000,0.197L-1.000,-0.226L-0.463,-0.096L-0.463,0.096L-1.000,0.197M0.395,-0.259L0.259,-0.395L0.548,-0.867L0.847,-0.567L0.395,-0.259M-0.395,-0.259L-0.844,-0.571L-0.548,-0.867L-0.259,-0.395L-0.395,-0.259M0.096,-0.463L-0.096,-0.463L-0.193,-1.000L0.226,-1.000ZM0.096,-0.463"/></svg><p class="say">Opening your drawing</p><p class="more"></p></div>
     <div id="empty" hidden>
       <svg class="ico" viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6v22"/><path d="M15 19l9 9 9-9"/><path d="M8 32v6a3 3 0 0 0 3 3h26a3 3 0 0 0 3-3v-6"/></svg>
-      <p class="big"><span class="drag">Drag and drop a render or PDF here</span><span class="tap">Open a render or PDF</span></p>
+      <p class="big"><span class="drag">Drag and drop a render, PDF or video here</span><span class="tap">Open a render, PDF or video</span></p>
       <label class="btn" for="file">Open file</label>
-      <p class="note">PNG, JPG, WebP or PDF<span class="drag"> · or paste an image with <kbd>Ctrl/Cmd+V</kbd></span></p>
+      <p class="note">PNG, JPG, WebP, PDF or MP4<span class="drag"> · or paste an image with <kbd>Ctrl/Cmd+V</kbd></span></p>
       <p class="note alt">Or just start marking up this blank canvas.</p>
     </div>
   </section>
@@ -1933,6 +1959,13 @@ body.side-right.rulers .sidecard { left: 32px; }
     </section>
   </aside>
 </main>
+<!-- A video's bar, under the drawing while one is open: play, and the time line with a dot where each note comes up -->
+<div id="vidBar" role="group" aria-label="Video" hidden>
+  <button id="vidPlay" type="button" aria-label="Play" title="Play (Space)"><svg class="go" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg><svg class="stop" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M8 6.5v11M16 6.5v11"/></svg></button>
+  <span id="vidTime"><span id="vidNow">0:00.0</span><span id="vidDur"></span></span>
+  <div id="vidTrack" role="slider" tabindex="0" aria-label="Time" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div id="vidRail"><div id="vidDone"></div><div id="vidMarks"></div><div id="vidKnob"></div></div></div>
+  <button id="vidMute" type="button" aria-label="Sound" aria-pressed="false" title="Sound off · click for on"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+</div>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="box">
     <h3 id="modalTitle">Your marked-up image</h3>
@@ -6211,6 +6244,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   function paintPicture(c) {
     c.drawImage(state.img, 0, 0, state.w, state.h);
     if (sharp && sharp.img === state.img && c.getTransform().a > 1.0001) paintSharp(c, sharp.canvas);
+    vidPaint(c);
   }
 
   // ---------- zoom and pan ----------
@@ -6400,7 +6434,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   // is swallowed. A swipe ends when the events stop for a moment, or when they grow again (a new swipe during the glide).
   var pageWheel = 0, swipe = { at: 0, last: 0, spent: false, moved: false };
   function wheelPage(dy) {
-    if (!doc || !dy) return false;
+    if (!doc || !dy || doc.video) return false;
     var now = Date.now(), mag = Math.abs(dy);
     var fresh = now - swipe.at > 200 || (swipe.spent && mag >= 8 && mag > swipe.last * 1.6);
     if (fresh) { swipe.spent = false; swipe.moved = false; pageWheel = 0; }
@@ -6860,6 +6894,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   }
   // a step to undo: the markup as it is now, or as it was (was, from current()) when a drag that has only now moved began
   function snapshot(was) {
+    vidHold();
     stillStale();
     if (ownApplying) { if (ownApplying.snapped) return; ownApplying.snapped = true; }   // one step for a whole go at the colour picker
     history.push(was || current());
@@ -9341,6 +9376,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     $("grammar").disabled = state.notes.length === 0 || grammarBusy;
     $("editBtn").disabled = !state.img;
     if (doc) markPage(doc.cur);
+    vidSync();
     $("export").disabled = !state.img;
     if (PRO_SHOP) proMarks();     // (not yet set while the page is first put together)
     syncSimple();
@@ -9669,7 +9705,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   function docLine() {
     if (!state.img) return;
     var pg = doc ? doc.pages[doc.cur] : null, sh = sheetOf(pg), k = pageRatio(), el = $("docname");
-    var t = (pg ? doc.label + " · page " + (doc.cur + 1) + " of " + doc.pages.length : picName) + " · " + (sh ? sh.name || sh.mm : (pg ? pg.w : state.w) + " × " + (pg ? pg.h : state.h) + " px");
+    var t = (pg ? doc.label + (doc.video ? "" : " · page " + (doc.cur + 1) + " of " + doc.pages.length) : picName) + " · " + (sh ? sh.name || sh.mm : (pg ? pg.w : state.w) + " × " + (pg ? pg.h : state.h) + " px");
     t += k ? " · 1:" + ratioText(k) : sh ? " · no scale" : "";
     if (el.textContent !== t) el.textContent = t;
     el.title = sh ? sh.mm + (k ? " · scale 1:" + ratioText(k) : " · no scale set: type it or Calibrate, under Measure") : "";
@@ -13439,6 +13475,8 @@ body.side-right.rulers .sidecard { left: 32px; }
       return;
     }
     if (typing || mod || e.altKey) return;
+    // (on a video: a second back or on)
+    if (!e.defaultPrevented && !drag && (el === canvas || el === document.body || (el && el.tagName === "BUTTON")) && vidKey(e)) { e.preventDefault(); return; }
     // ← and →: the file before and after this one in its folder (a picture or a PDF opened from a file, open on its own)
     if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.shiftKey && !e.defaultPrevented && !drag && !picCropping && !taking &&
         (el === canvas || el === document.body || (el && el.tagName === "BUTTON")) && stepPicture(e.key === "ArrowRight" ? 1 : -1)) { e.preventDefault(); return; }
@@ -13447,7 +13485,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     // holding Space turns the left button into a hand for dragging the image, when the image has the keyboard
     if (e.key === " " && (el === canvas || el === document.body)) {
       e.preventDefault();
-      if (!spaceDown) { spaceDown = true; if (!drag) canvas.style.cursor = "grab"; }
+      if (!spaceDown) { spaceDown = true; spaceAt = Date.now(); if (!drag) canvas.style.cursor = "grab"; }
       return;
     }
     // Enter (or F2) on the image, with one note selected: into its text, to type
@@ -13479,7 +13517,8 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (e.key === "p" || e.key === "P") setTool("pdf");
   });
 
-  function spaceUp() { if (spaceDown) { spaceDown = false; if (!drag) canvas.style.cursor = "crosshair"; } }
+  var spaceAt = 0;      // when Space went down: on a video, one let go again at once plays or pauses it
+  function spaceUp() { if (spaceDown && vid() && !drag && Date.now() - spaceAt < 300) { if (vid().playing) vidPause(); else vidPlay(); } if (spaceDown) { spaceDown = false; if (!drag) canvas.style.cursor = "crosshair"; } }
   document.addEventListener("keyup", function (e) { if (e.key === " ") spaceUp(); });
   window.addEventListener("blur", spaceUp);
 
@@ -13717,6 +13756,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   }
   // Add pages from files after page `after` (or after the page on screen): Add pages, or a PDF given to Add image.
   function addPages(files, after) {
+    if (notOnVideo()) return;
     files = Array.prototype.filter.call(files || [], isPageFile);
     if (!files.length) { status("Add pages takes PDFs and images: PNG, JPG or WebP."); return; }
     if (!state.img) { openFiles(files); return; }
@@ -13747,6 +13787,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (comparing) endCompare();
     if (editing) endEditText();
     var old = doc; doc = null;
+    if (old.video) { vidLetGo(old.video); document.body.classList.remove("has-video"); $("vidBar").hidden = true; }
     old.pages.forEach(pfDrop);
     old.sources.forEach(function (src) { if (src.pdf) { try { src.pdf.destroy(); } catch (e) { /* already gone */ } } });
     dropSharp();
@@ -13786,6 +13827,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   }
   function showPage(i, first, said) {
     if (!doc || i < 0 || i >= doc.pages.length || (!first && i === doc.cur)) return;
+    if (doc.video && !first) { var goal = doc.pages[i]; vidHold(); i = doc.pages.indexOf(goal); if (i === doc.cur) return; }
     // an outline being drawn is finished on its own page, or dropped; a page left without being put away first (a
     // page added or a copy made) keeps it, and the scale it fixed
     var was = state.pg, ended = takeEnd(), endedOn = was && doc.pages.indexOf(was) >= 0 ? doc.pages.indexOf(was) + 1 : doc.cur + 1;
@@ -13808,16 +13850,17 @@ body.side-right.rulers .sidecard { left: 32px; }
     closeAsk(true);
     history = pg.history; future = pg.future;
     state.w = pg.w; state.h = pg.h; state.refW = pg.refW; state.refH = pg.refH; state.img = pg.img || whitePage();
-    view.zoom = 1; view.cx = state.w / 2; view.cy = state.h / 2;
+    if (!(doc.video && doc.video.up)) { view.zoom = 1; view.cx = state.w / 2; view.cy = state.h / 2; }     // (a video's frames: the same part in view)
+    if (doc.video) { vidShown(pg); i = doc.cur; total = doc.pages.length; }
     pageLabel();
     bmHere();
     cmpText();
     sync(); render();
     doc.pages.forEach(function (q, k) { markPage(k); });
     if (pg.el) pg.el.scrollIntoView({ block: "nearest", inline: "nearest" });
-    var ready = said || "Page " + (i + 1) + " of " + total + "." + (ended ? " " + ended.replace(/^(\w+) (\w+)(:?)/, "$1 $2 on page " + endedOn + "$3").replace(/\.?$/, ".") : "");
+    var ready = said || (doc.video ? pageName(i) : "Page " + (i + 1) + " of " + total) + "." + (ended ? " " + ended.replace(/^(\w+) (\w+)(:?)/, "$1 $2 on page " + endedOn + "$3").replace(/\.?$/, ".") : "");
     pdfAuto();                          // with Edit PDF on, this page's words open to editing too
-    if (pg.img) { pg.used = ++useClock; status(ready); return; }
+    if (pg.img) { pg.used = ++useClock; status(ready === " " ? "" : ready); return; }
     status(said || "Drawing page " + (i + 1) + "…");
     renderPage(pg).then(function (c) {
       if (doc && doc.pages[doc.cur] === pg) { state.img = c; render(); status(ready); readCorners(); }
@@ -13844,6 +13887,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   }
   // ----- the order of the pages, and deleting one: the export follows the strip -----
   function movePage(from, to) {
+    if (notOnVideo()) return;
     if (!doc || from === to || to < 0 || to >= doc.pages.length) return;
     stashPage();
     var cur = doc.pages[doc.cur], pg = doc.pages.splice(from, 1)[0];
@@ -13854,6 +13898,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     status("Page " + (from + 1) + " is page " + (to + 1) + " now. The export keeps this order.");
   }
   function deletePage(i) {
+    if (vid()) { vidClear(i); return; }
     takeEnd();
     if (!doc) return;
     if (doc.pages.length < 2) { status("A PDF keeps at least one page."); return; }
@@ -13871,6 +13916,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   function openPageMenu(i, cx, cy, above) {
     var m = $("menu"), pg = doc && i != null ? doc.pages[i] : null, n = doc ? doc.pages.length : 1, at = i == null ? 0 : i;
     m.innerHTML = "";
+    if (vid()) { m.appendChild(menuItem("Clear this frame", "", function () { vidClear(i); }, { danger: true, disabled: !hasMarkup(i === doc.cur ? state : pg) })); showMenuAt(cx, cy, above); return; }
     m.appendChild(menuItem("Rotate right", "", function () { turnPage(i, 1); }));
     m.appendChild(menuItem("Rotate left", "", function () { turnPage(i, -1); }));
     m.appendChild(menuItem(pg && pg.crop ? "Crop again…" : "Crop page…", "", function () { if (doc && i != null) showPage(i); startCrop(); }));
@@ -13944,6 +13990,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     draw();
   }
   function addBlankPage(i, wPt, hPt, name) {
+    if (notOnVideo()) return;
     takeEnd();
     ensureDoc();
     if (i == null) i = doc.cur;
@@ -13962,6 +14009,16 @@ body.side-right.rulers .sidecard { left: 32px; }
     var m = $("menu"), i = doc ? doc.cur : null, pg = doc ? doc.pages[doc.cur] : null, n = doc ? doc.pages.length : 1;
     var add = function (el) { m.appendChild(el); }, hr = function () { add(document.createElement("hr")); };
     m.innerHTML = "";
+    if (vid()) {
+      vidHold(); i = doc.cur;
+      add(menuItem("Note before", "PgUp", function () { showPage(doc.cur - 1); }, { disabled: i === 0 }));
+      add(menuItem("Note after", "PgDn", function () { showPage(doc.cur + 1); }, { disabled: i >= doc.pages.length - 1 }));
+      hr();
+      add(menuItem("Clear this frame", "", function () { vidClear(doc.cur); }, { danger: true, disabled: !hasMarkup(state) }));
+      var er = $("editBtn").getBoundingClientRect();
+      showMenuAt(er.left, er.bottom + 4); editMenuOpen = true;
+      return;
+    }
     if (canEditText()) add(menuItem("Edit text…", "", startEditText));
     if (doc && doc.sources.some(function (src) { return src.fields; })) add(menuItem("Fill in form…", "", openForm));
     if (m.children.length) hr();
@@ -14055,6 +14112,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   $("pdfDelete").addEventListener("click", pdfDo(function () { if (doc && doc.pages.length > 1) deletePage(doc.cur); }));
   // A copy of a page, turned and cropped as it is, with a copy of its markup, put in after it.
   function duplicatePage(i) {
+    if (notOnVideo()) return;
     takeEnd();
     ensureDoc();
     if (i == null) i = doc.cur;
@@ -14112,6 +14170,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (doc.pages[doc.cur] === pg) showPage(doc.cur, true, msg); else { doc.pages.forEach(function (q, k) { markPage(k); }); status(msg); }
   }
   function turnPage(i, dir) {
+    if (notOnVideo()) return;
     takeEnd();
     ensureDoc();
     if (i == null) i = doc.cur;
@@ -14125,6 +14184,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   // is inside it, Cancel (Esc) leaves the page as it was. Remove crop brings the whole page back.
   var cropping = null;
   function startCrop() {
+    if (notOnVideo()) return;
     takeEnd();
     ensureDoc();
     closeMenu();
@@ -14250,6 +14310,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   // black at once; in the export the page is saved as a picture, so what was under them is gone from the file.
   var redacting = null;
   function startRedact() {
+    if (notOnVideo()) return;
     takeEnd();
     ensureDoc();
     closeMenu();
@@ -14339,6 +14400,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   // picture of that colour under it. One step to undo. The markup is left where it is: it moves with Move already.
   var areaSel = null;
   function startAreaSel() {
+    if (notOnVideo()) return;
     if (!state.img) { status("Open a PDF or a picture first."); return; }
     libOpen = false;   // (Select area or Stamps: one at a time)
     takeEnd();
@@ -15255,7 +15317,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   // Both pages are drawn at about 1400 px and compared; the areas that differ are ringed in magenta. Show other
   // puts the other file's page in place of this one; Mark with clouds puts a red revision cloud round each change.
   var comparing = null;
-  function startCompare() { takeEnd(); ensureDoc(); closeMenu(); $("cmpFile").click(); }
+  function startCompare() { if (notOnVideo()) return; takeEnd(); ensureDoc(); closeMenu(); $("cmpFile").click(); }
   $("cmpFile").addEventListener("change", function (e) {
     var f = e.target.files[0]; e.target.value = "";
     if (!f) return;
@@ -15511,7 +15573,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   $("cmpClose").addEventListener("click", function () { endCompare(); status("Comparison closed."); });
   // Add pages: a file picker for PDFs and images, its pages going in after page `after`
   var pagesAfter = null;
-  function pickPages(after) { pagesAfter = after; $("pagesFile").click(); }
+  function pickPages(after) { if (notOnVideo()) return; pagesAfter = after; $("pagesFile").click(); }
   $("pagesFile").addEventListener("change", function (e) { var fs = Array.prototype.slice.call(e.target.files || []); e.target.value = ""; if (fs.length) addPages(fs, pagesAfter); });
   // dragging a page in the strip: a line shows where it will go
   var pageDrag = null;
@@ -15552,7 +15614,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   // the strip: with a document open, of one page or more (a lone image and the blank canvas are not documents until a
   // page is added); folded away or not as last left
   function drawPageList() {
-    var nav = $("pages"), list = $("pageList"), many = !!doc;
+    var nav = $("pages"), list = $("pageList"), many = !!doc && !doc.video;      // (a video has its time line)
     list.innerHTML = "";
     findSoon();
     layRefresh(); bmRefresh();
@@ -15566,12 +15628,12 @@ body.side-right.rulers .sidecard { left: 32px; }
         if (!en.isIntersecting || !doc) return;
         thumbWatch.unobserve(en.target);
         var pg = doc.pages[+en.target.dataset.page];
-        if (pg) { thumbQueue.push(pg); pumpThumbs(); }
+        if (pg && pg.thumb) { thumbQueue.push(pg); pumpThumbs(); }
       });
     }, { root: nav, rootMargin: "300px" });
     doc.pages.forEach(function (pg, i) {
       var li = document.createElement("li"), b = document.createElement("button");
-      b.type = "button"; b.dataset.page = i; b.setAttribute("aria-label", "Page " + (i + 1));
+      b.type = "button"; b.dataset.page = i; b.setAttribute("aria-label", pageName(i));
       var c = document.createElement("canvas"); c.className = "thumb";
       c.width = THUMB_PX; c.height = Math.max(1, Math.round(THUMB_PX * pg.h / pg.w));
       var meta = document.createElement("span"); meta.className = "meta";
@@ -15615,7 +15677,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   function pumpThumbs() {
     if (thumbBusy || !thumbQueue.length) return;
     var pg = thumbQueue.shift();
-    if (!doc || doc.pages.indexOf(pg) < 0) { pumpThumbs(); return; }
+    if (!doc || doc.pages.indexOf(pg) < 0 || !pg.thumb) { pumpThumbs(); return; }
     thumbBusy = true;
     paintPage(pg, pg.thumb, pg.thumb.width / pg.wPt)
       .catch(function () { /* a thumbnail that fails is simply left blank */ })
@@ -15631,7 +15693,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     pg.el.setAttribute("aria-current", cur ? "page" : "false");
     mark.hidden = !notes && !ink;
     mark.textContent = notes ? String(notes) : "";
-    pg.el.title = "Page " + (i + 1) + (notes ? " · " + notes + (notes === 1 ? " note" : " notes") : "") + (ink ? " · drawing" : "");
+    pg.el.title = pageName(i) + (notes ? " · " + notes + (notes === 1 ? " note" : " notes") : "") + (ink ? " · drawing" : "");
   }
 
   // ---------- the card at the side: one at a time, in the place Comments opens in ----------
@@ -15827,7 +15889,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     findHits.slice(0, FIND_ROWS).forEach(function (h, k) {
       if (doc && h.page !== page) {
         var head = document.createElement("li"), n = document.createElement("span"); page = h.page;
-        head.className = "cpage"; head.textContent = "Page " + (page + 1); n.textContent = count[page]; head.appendChild(n); ol.appendChild(head);
+        head.className = "cpage"; head.textContent = pageName(page); n.textContent = count[page]; head.appendChild(n); ol.appendChild(head);
       }
       var li = document.createElement("li"), b = document.createElement("button"), m = document.createElement("b");
       b.type = "button"; m.textContent = h.bits[1];
@@ -16409,7 +16471,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     });
     if ($("cmtMe") !== document.activeElement) $("cmtMe").value = state.office.me || "";
     groups.forEach(function (g) {
-      if (pages.length > 1) { var h = document.createElement("li"); h.className = "cpage"; h.textContent = "Page " + (g.i + 1); ol.appendChild(h); }
+      if (pages.length > 1 || doc && doc.video) { var h = document.createElement("li"); h.className = "cpage"; h.textContent = pageName(g.i); ol.appendChild(h); }
       g.rows.forEach(function (row) {
         var li = document.createElement("li");
         li.className = row.done ? "cmt done" : "cmt";
@@ -17389,7 +17451,7 @@ body.side-right.rulers .sidecard { left: 32px; }
           });
         });
       });
-      return chain.then(function () { return out.save({ useObjectStreams: true }); }).then(function (bytes) { return { bytes: bytes, flat: false, small: true }; });
+      return chain.then(function () { return vidLabels(L, out, pages, true); }).then(function () { return out.save({ useObjectStreams: true }); }).then(function (bytes) { return { bytes: bytes, flat: false, small: true }; });
     });
   }
   function sizeText(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
@@ -17756,12 +17818,12 @@ body.side-right.rulers .sidecard { left: 32px; }
     });
     return base.then(function (b) {
       putLayers(L, b.out, !(whole || home) || pages.some(function (pg) { return !!layersSet(pg.source); }));
-      var marked = pages.filter(hasMarkup), chain = Promise.resolve(), made = [];
+      var marked = pages.filter(hasMarkup), chain = d.video ? vidLabels(L, b.out, pages, true) : Promise.resolve(), made = [];
       pages.forEach(function (pg, i) { if (!flat.has(pg)) shapePdfPage(L, b.pages[i], pg); });
       marked.forEach(function (pg, k) {
         var at = pages.indexOf(pg), raster = [];
         chain = chain.then(function () {
-          status("Adding markup to page " + (d.pages.indexOf(pg) + 1) + " (" + (k + 1) + " of " + marked.length + ")…");
+          status("Adding markup to " + (d.video ? timeText(pg.source.time) : "page " + (d.pages.indexOf(pg) + 1)) + " (" + (k + 1) + " of " + marked.length + ")…");
           // a PDF page's changed words go in as text; a page made a picture has them in it already
           if (flat.has(pg) || !pg.proxy || !(pg.edits || []).length) return overlayPng(pg, [], !flat.has(pg));
           return pdfEdits(L, b.out, b.pages[at], pg).then(function (r) { raster = r; return overlayPng(pg, r, true); });
@@ -17801,12 +17863,13 @@ body.side-right.rulers .sidecard { left: 32px; }
   function chosenPages() {
     if (!doc) return [];
     var how = pageChoice.how;
-    if (how === "cur") return [doc.pages[doc.cur]];
+    if (how === "cur") { vidHold(); return [doc.pages[doc.cur]]; }
     if (how === "some") {
       var nums = pageNums($("pgList").value, doc.pages.length);
       return nums ? nums.map(function (n) { return doc.pages[n - 1]; }) : null;
     }
-    return doc.pages.slice();
+    var all = docPages();
+    return all.length ? all : [doc.pages[doc.cur]];       // (a video with nothing marked: the frame on screen)
   }
   // "1-3, 5, 8-" as page numbers in that order, each once; null if it names no page or one that is not there.
   function pageNums(text, total) {
@@ -17821,7 +17884,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     return bad || !out.length ? null : out;
   }
   var pageChoice = { how: "all" };
-  function pagesText(pages) { return pages.length === doc.pages.length ? "" : pages.length === 1 ? "_p" + (doc.pages.indexOf(pages[0]) + 1) : "_p" + pages.map(function (pg) { return doc.pages.indexOf(pg) + 1; }).join("-").replace(/^(\d+)-.*-(\d+)$/, "$1-$2"); }
+  function pagesText(pages) { if (doc.video) return pageChoice.how === "cur" ? pageTag(doc, pages[0]) : ""; return pages.length === doc.pages.length ? "" : pages.length === 1 ? "_p" + (doc.pages.indexOf(pages[0]) + 1) : "_p" + pages.map(function (pg) { return doc.pages.indexOf(pg) + 1; }).join("-").replace(/^(\d+)-.*-(\d+)$/, "$1-$2"); }
   function exportPdf(mode) {
     var small = mode === "small";
     if (!doc || exporting) return;
@@ -17829,12 +17892,13 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (!pages) { status("Pages: type page numbers such as 1-3, 5 (this document has " + doc.pages.length + ")."); return; }
     exporting = true;
     stashPage();
-    var d = doc, split = $("expSplit").checked && pages.length > 1, marked = pages.filter(hasMarkup);
+    var d = doc, split = $("expSplit").checked && pages.length > 1, marked = pages.filter(hasMarkup), text = pagesText(pages);
+    if (d.video && !split && pageChoice.how === "all" && marked.length) pages = pages.concat(vidTable(marked));
     var origLen = d.sources.reduce(function (t, src) { return t + (src.bytes ? src.bytes.length : src.file ? src.file.size || 0 : 0); }, 0);
     status("Preparing the PDF…");
     typeReady().then(pdfLib).then(function (L) {
       if (!split) return buildPdf(L, d, pages, mode).then(function (res) {
-        var filename = d.name + pagesText(pages) + "_markup.pdf", n = marked.length, what = n === 0 ? "no markup on it yet" : "markup on " + n + (n === 1 ? " page" : " pages");
+        var filename = d.name + text + "_markup.pdf", n = marked.length, what = n === 0 ? "no markup on it yet" : "markup on " + n + (n === 1 ? " page" : " pages");
         saveBlob(new Blob([res.bytes], { type: "application/pdf" }), filename,
                  "Saved " + filename + " (" + pages.length + (pages.length === 1 ? " page, " : " pages, ") + what + ", " + sizeText(res.bytes.length) +
                  ((res.small || res.compact) && origLen ? "; what you opened was " + sizeText(origLen) : "") +
@@ -17847,7 +17911,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         chain = chain.then(function () {
           status("Page " + (i + 1) + " of " + pages.length + "…");
           return buildPdf(L, d, [pg], mode);
-        }).then(function (res) { files.push({ name: d.name + "_p" + (d.pages.indexOf(pg) + 1) + "_markup.pdf", bytes: res.bytes }); });
+        }).then(function (res) { files.push({ name: d.name + pageTag(d, pg) + "_markup.pdf", bytes: res.bytes }); });
       });
       return chain.then(function () {
         var zip = makeZip(files), filename = d.name + "_pages_markup.zip";
@@ -17889,19 +17953,448 @@ body.side-right.rulers .sidecard { left: 32px; }
     return out;
   }
 
+  // ---------- video ----------
+  // Notes and lines put on a video come up where they were made as it plays, and stay as long as they take to read (vidShows). A video
+  // opens as a document whose pages are its moments with something on them, each a picture of the video with the time it
+  // is at (pg.source.time), in time order; the bar under the drawing plays it. The picture on screen with nothing of
+  // its own on it is a page too, but a passing one: it goes once the video moves on, and no list, export or save counts
+  // it. While the video plays or is dragged along, the page's picture is the video itself (loose); it is made a picture
+  // of its own (vidFreeze) as soon as it rests, or anything is put on it. The file is read where it is: it is never
+  // copied, changed or sent anywhere.
+  var VID_LONG = 4096, VID_NAME = /\.(mp4|m4v|mov|webm|ogv|mkv)$/i;
+  function isVideo(f) { return !!f && (/^video\//.test(f.type || "") || (!f.type && VID_NAME.test(f.name || ""))); }
+  function vid() { return doc ? doc.video : null; }
+  // a time as the bar, the lists and the report write it: 0:07.4, 12:30.0, 1:02:05.5
+  function timeText(t) {
+    var n = Math.max(0, Math.floor(t * 10 + 1e-4)), s = Math.floor(n / 10), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, two = function (x) { return (x < 10 ? "0" : "") + x; };
+    return (h ? h + ":" + two(m) : m) + ":" + two(s % 60) + "." + n % 10;
+  }
+  // what a page is called: Page 3, or a video's frame by its time
+  function pageName(i) { var pg = doc && doc.pages[i]; return pg && doc.video ? timeText(pg.source.time) : "Page " + (i + 1); }
+  // a page in an exported file's name
+  function pageTag(d, pg) { return d.video ? "_" + timeText(pg.source.time).replace(/:/g, "m").replace(/m(?=.*m)/, "h") + "s" : "_p" + (d.pages.indexOf(pg) + 1); }
+  // the pages that count: all of them, or a video's marked frames
+  function docPages() {
+    if (!doc) return [];
+    if (!doc.video) return doc.pages.slice();
+    vidHold(); stashPage();
+    return doc.pages.filter(hasMarkup);
+  }
+  function notOnVideo() {
+    if (!vid()) return false;
+    status("Frames of a video stay whole. Export the marked frames as a PDF, then open that to work on its pages.");
+    return true;
+  }
+  function loadVideo(file, how) {
+    var token = ++loadToken, el = document.createElement("video"), url = URL.createObjectURL(file), open = false, timer = 0;
+    var fin = function (ok) { if (how && how.loaded) how.loaded(ok); };
+    var drop = function (msg) {
+      if (open) return;
+      open = true; clearTimeout(timer);
+      vidLetGo({ el: el, url: url });
+      if (token === loadToken && msg) status(msg);
+      fin(false);
+    };
+    status("Opening " + (file.name || "the video") + "…");
+    el.muted = true; el.playsInline = true; el.preload = "auto"; el.setAttribute("playsinline", ""); el.className = "vidsrc"; el.setAttribute("aria-hidden", "true"); el.tabIndex = -1;
+    document.body.appendChild(el);      // (Safari shows no frames of a video that is not on the page)
+    el.addEventListener("error", function () { drop("This browser cannot play that video. An MP4 (H.264) plays in every browser."); });
+    el.addEventListener("loadedmetadata", function () {
+      if (!el.videoWidth) { drop("That file has no picture, only sound."); return; }
+      // a recording made in a browser does not say how long it is until its end has been looked for
+      if (!isFinite(el.duration)) el.currentTime = 1e7;
+    });
+    var ready = function () {
+      if (open || !isFinite(el.duration) || el.readyState < 2) return;
+      if (token !== loadToken) { drop(""); return; }
+      open = true; clearTimeout(timer);
+      var k = Math.min(1, VID_LONG / Math.max(el.videoWidth, el.videoHeight));
+      closeDoc();
+      picStore = {}; picThumb = {}; picSel = null;
+      var name = (file.name || "video").replace(/\.[^.]+$/, "");
+      var v = { el: el, url: url, file: file, w: Math.round(el.videoWidth * k), h: Math.round(el.videoHeight * k), dur: el.duration, t: 0, over: 0, playing: false, loose: false, busy: false, want: null, drag: false, sig: "", up: false };
+      doc = { name: name, label: file.name || "Video", sources: [], cur: 0, pages: [], video: v };
+      doc.pages.push(vidPage(0));
+      state.name = name; state.blank = false; state.file = null; stage.classList.add("has-image");
+      saveTo = null; here = null;
+      document.body.classList.add("has-video"); $("vidBar").hidden = false; vidSound(false);
+      el.addEventListener("ended", function () { if (vid() === v && v.playing) vidLast(v); });
+      v.loose = true;
+      drawPageList();
+      showPage(0, true, "Video opened. Play it and click where you want a note: it stays up long enough to read.");
+      v.up = true;
+      vidSeek(0);
+      markSaved();
+      fin(true);
+    };
+    ["loadeddata", "durationchange", "seeked", "canplay"].forEach(function (t) { el.addEventListener(t, ready); });
+    timer = setTimeout(function () { drop("That video could not be read."); }, 20000);
+    el.src = url; el.load();
+  }
+  function vidLetGo(v) {
+    v.gone = true; v.playing = false;
+    try { v.el.pause(); } catch (e) { /* not started */ }
+    v.el.removeAttribute("src"); v.el.load(); v.el.remove();
+    URL.revokeObjectURL(v.url);
+  }
+  // a frame of the video as a page, its picture the video itself until it rests
+  function vidPage(t) {
+    var v = doc.video, src = { kind: "img", img: v.el, file: null, dpi: 96, label: "", time: t };
+    src.label = doc.label + " " + timeText(t);
+    var pg = newPage(src, Math.round(t * 1000), null, v.w * 72 / 96, v.h * 72 / 96, 96 / 72);
+    pg.refW = Math.round(v.w * 1.6); pg.refH = Math.round(v.h * 1.6);      // notes and lines larger than on a drawing, to be read as it plays
+    pg.img = v.el;
+    return pg;
+  }
+  function vidTime(pg, t) { pg.source.time = t; pg.n = Math.round(t * 1000); pg.source.label = doc.label + " " + timeText(t); }
+  // the page the video plays on: the one on screen while there is nothing on it (and never was), else a new one
+  function vidLive() {
+    var v = doc.video, cur = doc.pages[doc.cur];
+    stashPage();
+    if (hasMarkup(cur) || cur.history.length || cur.future.length) {
+      cur = vidPage(v.t);
+      doc.pages.splice(doc.cur + 1, 0, cur);
+      v.loose = true;
+      showPage(doc.cur + 1, true, " ");
+    }
+    v.loose = true;
+    cur.img = cur.source.img = state.img = v.el;
+    return cur;
+  }
+  // the picture on screen made one of its own, so that it stays when the video moves on
+  function vidFreeze(t) {
+    var v = doc.video, pg = doc.pages[doc.cur];
+    if (!v.loose) return;
+    v.loose = false; v.want = null; v.over = 0;
+    if (t != null) v.t = t;
+    var c = document.createElement("canvas"); c.width = v.w; c.height = v.h;
+    try { c.getContext("2d").drawImage(v.el, 0, 0, v.w, v.h); } catch (e) { /* no frame yet: blank */ }
+    vidTime(pg, v.t);
+    pg.img = pg.source.img = state.img = c;
+    dropStill();
+    vidSort(); pageLabel(); render(); vidBar();
+  }
+  // at once: a press on the drawing, or anything else that is to be about the frame seen
+  function vidHold() {
+    var v = vid();
+    if (!v || !v.loose) return;
+    if (v.playing) { v.playing = false; v.el.pause(); v.t = Math.min(v.el.currentTime, v.dur); }
+    vidFreeze();
+  }
+  function vidSort() {
+    var cur = doc.pages[doc.cur];
+    doc.pages.sort(function (a, b) { return a.source.time - b.source.time; });
+    doc.cur = doc.pages.indexOf(cur);
+  }
+  // How long what is on a page stays up, in seconds: one and a half for a line or a few words, then as long as reading takes,
+  // at 18 letters a second after half a second to notice it. Nothing to set.
+  function vidShows(pg) {
+    var n = pg.notes.reduce(function (sum, o) { return sum + String(o.text || "").replace(/\s+/g, " ").trim().length; }, 0);
+    return Math.max(1.5, Math.min(9, 0.5 + n / 18));
+  }
+  // whether it is up at time t
+  function vidUp(pg, t) { return t >= pg.source.time - 0.001 && t < pg.source.time + vidShows(pg); }
+  // the notes of other moments that are still up, under those of the page itself
+  function vidGhosts() {
+    var v = vid(), here = doc && doc.pages[doc.cur];
+    return !v ? [] : doc.pages.filter(function (pg) { return pg !== here && hasMarkup(pg) && vidUp(pg, v.t + v.over); });
+  }
+  // drawn on the picture; as the video plays each goes softly, over its last third of a second
+  var vidSoft = null;
+  function vidPaint(c) {
+    var v = vid();
+    if (v) vidGhosts().forEach(function (pg) {
+      var left = pg.source.time + vidShows(pg) - v.t - v.over, g = c;
+      if (v.playing && left < 0.33) {
+        vidSoft = vidSoft || document.createElement("canvas"); vidSoft.width = c.canvas.width; vidSoft.height = c.canvas.height;
+        g = vidSoft.getContext("2d"); g.setTransform(c.getTransform());
+      }
+      withPage(pg, function () { paintMarkup(g); });
+      if (g !== c) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = Math.max(0, left / 0.33); c.drawImage(vidSoft, 0, 0); c.restore(); }
+    });
+  }
+  // at rest: the picture kept, or the moment with notes that is already at this time
+  function vidRest() {
+    var v = doc.video, at = -1;
+    vidFreeze();
+    stashPage();
+    doc.pages.forEach(function (pg, i) { if (i !== doc.cur && hasMarkup(pg) && Math.abs(pg.source.time - v.t) < 0.02) at = i; });
+    if (at >= 0 && !hasMarkup(doc.pages[doc.cur])) showPage(at, true, " ");
+  }
+  // called as a page is shown: the pages with nothing on them left behind go, and the video is set to its time
+  function vidShown(pg) {
+    var v = doc.video, n = doc.pages.length;
+    doc.pages = doc.pages.filter(function (q) { return q === pg || hasMarkup(q); });
+    doc.cur = doc.pages.indexOf(pg);
+    if (!v.loose) { v.t = pg.source.time; vidPack(); }
+    if (doc.pages.length !== n) v.sig = "";
+    vidSync();
+  }
+  // a kept frame's picture as a JPEG, a tenth of the memory, for all but the one on screen
+  function vidPack() {
+    doc.pages.forEach(function (pg) {
+      var c = pg.source.img;
+      if (pg === doc.pages[doc.cur] || !(c instanceof HTMLCanvasElement) || pg.packing) return;
+      pg.packing = true;
+      c.toBlob(function (b) {
+        pg.packing = false;
+        if (!b || pg.source.img !== c) return;
+        var im = new Image(), u = URL.createObjectURL(b);
+        im.onload = function () {
+          URL.revokeObjectURL(u);
+          if (pg.source.img !== c || state.img === c) return;
+          pg.source.img = pg.img = im; pg.source.file = new File([b], "frame.jpg", { type: "image/jpeg" });
+        };
+        im.onerror = function () { URL.revokeObjectURL(u); };
+        im.src = u;
+      }, "image/jpeg", 0.93);
+    });
+  }
+  // after any change: a frame that has just been marked, or has lost its last mark, is in the strip and on the bar, or not
+  function vidSync() {
+    var v = vid();
+    if (!v) return;
+    stashPage();
+    var marked = doc.pages.filter(hasMarkup), sig = marked.map(function (pg) { return pg.n + vidInk(pg); }).join();
+    if (sig !== v.sig) {
+      v.sig = sig;
+      var box = $("vidMarks"); box.innerHTML = "";
+      marked.forEach(function (pg) {
+        var m = document.createElement("i");
+        m.style.left = (v.dur ? pg.source.time / v.dur * 100 : 0) + "%"; m.style.background = vidInk(pg);
+        box.appendChild(m);
+      });
+      pageLabel();
+    }
+    vidBar();
+  }
+  // the colour of a marked frame's first note or line: its mark's on the bar
+  function vidInk(pg) { var o = pg.notes[0] || pg.strokes.filter(function (s) { return !s.erase; })[0]; return o ? (o.take ? takeCol(o) : colorDef(o.color, "red")).fill : "#111214"; }
+  function vidBar() {
+    var v = vid();
+    if (!v) return;
+    var f = v.dur ? clamp(v.t / v.dur, 0, 1) * 100 : 0, now = timeText(v.t), tr = $("vidTrack");
+    $("vidDone").style.width = f + "%"; $("vidKnob").style.left = f + "%";
+    $("vidNow").textContent = now; $("vidDur").textContent = " / " + timeText(v.dur);
+    tr.setAttribute("aria-valuemax", v.dur.toFixed(2)); tr.setAttribute("aria-valuenow", v.t.toFixed(2)); tr.setAttribute("aria-valuetext", now + " of " + timeText(v.dur));
+    if ($("vidPlay").classList.contains("on") !== v.playing) {
+      $("vidPlay").classList.toggle("on", v.playing);
+      $("vidPlay").setAttribute("aria-label", v.playing ? "Pause" : "Play"); $("vidPlay").title = v.playing ? "Pause (Space)" : "Play (Space)";
+    }
+  }
+  function vidPlay() {
+    var v = vid();
+    if (!v || v.playing) return;
+    takeEnd(); $("noteText").blur();
+    if (v.t >= v.dur - 0.05) { v.el.currentTime = 0; v.t = 0; }
+    vidLive();
+    v.playing = true; v.want = null; vidBar();
+    var show = function (t) {
+      if (v.gone || !v.playing) return false;
+      v.t = t; vidTime(doc.pages[doc.cur], t);
+      dropStill(); render(); vidBar();
+      return true;
+    };
+    var next = v.el.requestVideoFrameCallback ? function () { v.el.requestVideoFrameCallback(function (now, m) { if (show(m.mediaTime)) next(); }); }
+                                              : function () { requestAnimationFrame(function () { if (show(v.el.currentTime)) next(); }); };
+    next();
+    Promise.resolve(v.el.play()).catch(function () { if (v.playing) { vidPause(); status("The browser would not play it. Press Play again."); } });
+  }
+  // the video has run out: its last picture waits until the notes still up have been read
+  function vidLast(v) {
+    var from = performance.now();
+    v.t = v.dur;
+    var wait = function () {
+      if (v.gone || !v.playing) return;
+      v.over = (performance.now() - from) / 1000;
+      dropStill(); render(); vidBar();
+      if (vidGhosts().length) requestAnimationFrame(wait); else vidPause();
+    };
+    wait();
+  }
+  function vidPause() {
+    var v = vid();
+    if (!v || !v.playing) return;
+    vidHold(); vidRest();
+  }
+  // go to a time: what is asked for while the video is still on its way is done after, the last of it only
+  function vidSeek(t) {
+    var v = vid();
+    if (!v) return;
+    if (v.playing) { v.playing = false; v.el.pause(); }
+    if (drag) endDrag(true);
+    takeEnd();
+    v.want = clamp(t, 0, Math.max(0, v.dur - 0.001));
+    vidLive();
+    vidPump();
+  }
+  function vidPump() {
+    var v = vid();
+    if (!v || v.busy || v.want == null) return;
+    var t = v.want; v.want = null; v.busy = true;
+    vidTo(v, t).then(function (at) {
+      v.busy = false;
+      if (v.gone || vid() !== v || v.playing) return;
+      if (!v.loose) return;                 // something was put on the frame meanwhile: it stays
+      v.t = at; vidTime(doc.pages[doc.cur], at);
+      dropStill(); render(); vidBar();
+      if (v.want != null) vidPump(); else if (!v.drag) vidRest();
+    });
+  }
+  // the video moved to a time; resolves to the time of the frame it shows there, once it does
+  function vidTo(v, t) {
+    return new Promise(function (ok) {
+      var el = v.el, done = false, got = null, end = function (at) { if (done) return; done = true; el.removeEventListener("seeked", on); clearTimeout(late); ok(at); };
+      // (the frame can be told of before the video says it is there)
+      var on = function () { if (got !== null) end(got); else setTimeout(function () { end(got !== null ? got : el.currentTime); }, el.requestVideoFrameCallback ? 160 : 30); };
+      var late = setTimeout(function () { end(el.currentTime); }, 4000);
+      el.addEventListener("seeked", on);
+      if (el.requestVideoFrameCallback) el.requestVideoFrameCallback(function (now, m) { got = m.mediaTime; if (!el.seeking) end(got); });
+      el.currentTime = t;
+    });
+  }
+  function vidSound(on) {
+    var v = vid();
+    if (v) v.el.muted = !on;
+    $("vidMute").classList.toggle("on", on); $("vidMute").setAttribute("aria-pressed", String(on)); $("vidMute").title = on ? "Sound on · click for off" : "Sound off · click for on";
+  }
+  // the marks of one frame taken off, which takes it out of the strip: one step to undo while it is on screen
+  function vidClear(i) {
+    vidHold();
+    if (!doc.pages[i]) return;
+    if (i !== doc.cur) showPage(i);
+    if (!hasMarkup(doc.pages[doc.cur])) { status("Nothing is marked on this frame."); return; }
+    snapshot();
+    state.notes = []; state.strokes = []; state.pics = []; state.edits = []; select(-1); picSel = null; takePick = null;
+    sync(); render();
+    status("The marks on " + pageName(doc.cur) + " are gone. Undo brings them back.");
+  }
+  $("vidPlay").addEventListener("click", function () { var v = vid(); if (v && v.playing) vidPause(); else vidPlay(); });
+  $("vidMute").addEventListener("click", function () { var v = vid(); if (v) vidSound(v.el.muted); });
+  (function () {
+    var tr = $("vidTrack");
+    var to = function (e) {
+      var v = vid(), r = $("vidRail").getBoundingClientRect(), t = clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1) * v.dur, near = (e.pointerType === "touch" ? 9 : 5) / Math.max(1, r.width) * v.dur, best = null;
+      // close to a mark: the frame it stands for
+      doc.pages.forEach(function (pg) { var d = Math.abs(pg.source.time - t); if (hasMarkup(pg) && d < near && (best === null || d < Math.abs(best - t))) best = pg.source.time; });
+      vidSeek(best === null ? t : best + 0.0005);
+    };
+    tr.addEventListener("pointerdown", function (e) { if (e.button || !vid()) return; e.preventDefault(); tr.focus({ preventScroll: true }); tr.setPointerCapture(e.pointerId); vid().drag = true; to(e); });
+    tr.addEventListener("pointermove", function (e) { if (vid() && vid().drag) to(e); });
+    ["pointerup", "pointercancel"].forEach(function (t) { tr.addEventListener(t, function () { var v = vid(); if (!v || !v.drag) return; v.drag = false; if (!v.busy && v.want == null && v.loose) vidRest(); }); });
+    // the keys, wherever the keyboard is but in words being typed: Space plays, the arrows go a second back or on
+    $("vidBar").addEventListener("keydown", function (e) { if (vidKey(e)) { e.preventDefault(); e.stopPropagation(); } });
+  })();
+  function vidKey(e) {
+    var v = vid(), k = e.key;
+    if (!v || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (k === "ArrowLeft" || k === "ArrowRight") { var d = k === "ArrowRight" ? 1 : -1; vidSeek((v.want != null ? v.want : v.t) + d); return true; }
+    if (k === " " && e.target.id === "vidTrack") { if (v.playing) vidPause(); else vidPlay(); return true; }
+    if (e.target.id === "vidTrack" && (k === "Home" || k === "End")) { vidSeek(k === "Home" ? 0 : v.dur); return true; }
+    return false;
+  }
+  // a press on the drawing is about the frame seen: it is held first. One still being fetched is waited for.
+  canvas.addEventListener("pointerdown", function (e) {
+    var v = vid();
+    if (!v) return;
+    if (v.loose && (v.busy || v.el.seeking)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    vidHold();
+    // a note still up from a moment before: that moment is gone back to, and the press is on the note there
+    if (e.button || state.tool === "erase" || hit(toImg(e))) return;
+    var p = toImg(e), on = vidGhosts().filter(function (pg) { return withPage(pg, function () { var h = hit(p); return !!h && h.part !== "tip" && h.part !== "target"; }); }).pop();      // (the note, not the place it points at: another can point there)
+    if (on) showPage(doc.pages.indexOf(on), false, " ");
+  }, true);
+
+  // ----- a video's marked frames in a PDF: each says its time, and the last pages list every comment by time -----
+  // (the time in the corner of the frame, and as the page's own name, which Acrobat and others show in place of its number)
+  function vidLabels(L, out, pages, tags) {
+    if (!pages.some(function (pg) { return pg.source.time != null; })) return Promise.resolve();
+    var N = function (n) { return L.PDFName.of(n); }, nums = [];
+    pages.forEach(function (pg, i) { nums.push(out.context.obj(i), out.context.obj({ P: L.PDFHexString.fromText(pg.source.time != null ? timeText(pg.source.time) : "Comments") })); });
+    out.catalog.set(N("PageLabels"), out.context.obj({ Nums: nums }));
+    if (!tags) return Promise.resolve();
+    return out.embedFont(L.StandardFonts.Helvetica).then(function (font) {
+      pages.forEach(function (pg, i) {
+        if (pg.source.time == null) return;
+        var t = timeText(pg.source.time), p = out.getPage(i), s = Math.max(9, Math.min(pg.wPt, pg.hPt) * 0.024), w = font.widthOfTextAtSize(t, s), h = s * 1.7;
+        p.drawRectangle({ x: 0, y: pg.hPt - h, width: w + s * 1.2, height: h, color: L.rgb(1, 1, 1) });
+        p.drawText(t, { x: s * 0.6, y: pg.hPt - h + s * 0.5, size: s, font: font, color: L.rgb(0, 0, 0) });
+      });
+    });
+  }
+  // The comments by time, drawn on A4 pages: a small picture of each frame with its marks, its time, and what is said
+  function vidTable(pages) {
+    var S = 200 / 72, W = Math.round(595 * S), H = Math.round(842 * S), M = 40 * S, TW = 150 * S, X = M + TW + 16 * S, out = [], c, g, y, fam = getComputedStyle(document.body).fontFamily;
+    var font = function (pt, bold) { g.font = (bold ? "600 " : "400 ") + pt * S + "px " + fam; };
+    var sheet = function () {
+      c = document.createElement("canvas"); c.width = W; c.height = H; g = c.getContext("2d");
+      g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H); g.fillStyle = "#000000"; g.textBaseline = "top"; y = M;
+      var src = imageSource(c, null, 200, "Comments");
+      out.push(newPage(src, 1, null, W * 72 / 200, H * 72 / 200, 200 / 72));
+    };
+    var wrap = function (text, w) {
+      var lines = [];
+      String(text).split("\n").forEach(function (par) {
+        var line = "";
+        par.split(/(\s+)/).forEach(function (word) {
+          while (g.measureText(line + word).width > w) {
+            if (line.trim()) { lines.push(line); line = ""; word = word.replace(/^\s+/, ""); if (!word) break; continue; }
+            var n = word.length; while (n > 1 && g.measureText(word.slice(0, n)).width > w) n--;
+            if (n === word.length) break;
+            lines.push(word.slice(0, n)); word = word.slice(n);
+          }
+          line += word;
+        });
+        lines.push(line);
+      });
+      return lines;
+    };
+    sheet();
+    font(16, true); wrap(doc.name, W - 2 * M).slice(0, 2).forEach(function (l) { g.fillText(l, M, y); y += 21 * S; });
+    font(9); g.fillText("Comments on " + pages.length + (pages.length === 1 ? " frame" : " frames") + " of " + doc.label + " · " + stampText(Date.now()), M, y); y += 24 * S;
+    pages.forEach(function (pg, no) {
+      var th = Math.min(TW * pg.h / pg.w, 220 * S), tw = th * pg.w / pg.h, rows = [], k = tw / pg.w;
+      font(10);
+      pageComments(pg).forEach(function (r) {
+        var it = r.note || r.mark, who = [it ? noteAuthor(it) : "", it && it.at ? stampText(it.at) : "", r.done ? "Done" : ""].filter(Boolean).join(" · ");
+        var words = r.mark ? markWords(r.mark) || markName(r.mark) : r.note ? r.note.text || "" : "";
+        rows.push({ text: words, by: who, x: 0 });
+        r.replies.forEach(function (q) { if (q.words) rows.push({ text: q.words, by: [q.who, q.at ? stampText(q.at) : ""].filter(Boolean).join(" · "), x: 12 * S }); });
+      });
+      pg.notes.forEach(function (n) { if (shapeOf(n) === "text" && !(n.talk && n.talk.length) && n.text) rows.push({ text: n.text, by: [noteAuthor(n), n.at ? stampText(n.at) : ""].filter(Boolean).join(" · "), x: 0 }); });
+      if (!rows.length) rows.push({ text: "Drawing only, no words", by: "", x: 0 });
+      if (y + Math.max(th, 60 * S) > H - M) sheet();
+      var top = y, first = out.length;
+      g.save(); g.translate(M, y); g.scale(k, k); g.beginPath(); g.rect(0, 0, pg.w, pg.h); g.clip(); g.drawImage(pg.source.img, 0, 0, pg.w, pg.h); withPage(pg, function () { paintMarkup(g); }); g.restore();
+      g.fillStyle = "#000000"; g.textBaseline = "top"; g.textAlign = "left";
+      font(11, true); g.fillText(timeText(pg.source.time), X, y);
+      font(9); g.textAlign = "right"; g.fillText("Page " + (no + 1), W - M, y + 2 * S); g.textAlign = "left"; y += 18 * S;
+      rows.forEach(function (r) {
+        font(10);
+        wrap(r.text, W - M - X - r.x).forEach(function (l) { if (y + 14 * S > H - M) { sheet(); font(10); } g.fillText(l, X + r.x, y); y += 14 * S; });
+        if (r.by) { if (y + 12 * S > H - M) sheet(); font(8); g.fillText(r.by, X + r.x, y); y += 12 * S; }
+        y += 6 * S;
+      });
+      if (out.length === first) y = Math.max(y, top + th);
+      y += 14 * S;
+    });
+    return out;
+  }
+
   // ---------- loading images ----------
   // how (going through a folder, see stepPicture): { dir: the folder the file is in, list: or the files chosen with
   // it, asked: leaving the markup was asked about already, note: what the status says once it is open, loaded(ok):
   // told when it is open, or is not }
   function loadFile(file, handle, how) {
     var fin = function (ok) { if (how && how.loaded) how.loaded(ok); };
-    if (!file || (!isPdf(file) && !/^image\//.test(file.type))) { status("That file is not an image or a PDF. Open a PNG, JPG, WebP or PDF."); return fin(false); }
+    if (!file || (!isPdf(file) && !/^image\//.test(file.type) && !isVideo(file))) { status("That file is not an image, a PDF or a video. Open a PNG, JPG, WebP, PDF or MP4."); return fin(false); }
     // opening starts a new markup: if there is any now, ask before it is cleared
     if (!(how && how.asked) && hasWork() && !window.confirm("Open " + (file.name || "this file") + " as a new markup?")) {
       status("Nothing opened; the markup is as it was.");
       return fin(false);
     }
     if (isPdf(file)) { loadPdf(file, handle, how); return; }
+    if (isVideo(file)) { loadVideo(file, how); return; }
     var url = URL.createObjectURL(file), token = ++loadToken;
     var im = new Image();
     im.onload = function () {
@@ -17934,6 +18427,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var ok = [], okHandles = [];
     files.forEach(function (f, i) { if (isPageFile(f)) { ok.push(f); okHandles.push(handles ? handles[i] : null); } });
     var fin = function (r) { if (how && how.loaded) how.loaded(r); };
+    if (!ok.length && files.some(isVideo)) { loadFile(files.filter(isVideo)[0], null, how); return; }      // (videos open one at a time)
     if (!ok.length) { status("Those files are not images or PDFs. Open PNG, JPG, WebP or PDF files."); return fin(false); }
     if (hasWork() && !window.confirm("Open these " + ok.length + " files as a new markup?")) {
       status("Nothing opened; the markup is as it was.");
@@ -19009,7 +19503,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var zipPics = !!doc && n > 1, zipPdf = split;
     $("expPngNote").textContent = "Lossless" + (zipPics ? " · zip" : "");
     $("expJpgNote").textContent = "Smaller than PNG" + (zipPics ? " · zip" : "");
-    $("pdfFullNote").textContent = (doc ? "Vectors, as they are" : "Image at full resolution") + (zipPdf ? " · zip" : "");
+    $("pdfFullNote").textContent = (doc && doc.video ? "A page for each moment, then the list" : doc ? "Vectors, as they are" : "Image at full resolution") + (zipPdf ? " · zip" : "");
     $("pdfCompactNote").textContent = (doc ? "Vectors kept, images compressed" : "JPEG at full resolution") + (zipPdf ? " · zip" : "");
     $("pdfSmallNote").textContent = "Pages as 150 dpi images" + (zipPdf ? " · zip" : "");
     syncCsv();
@@ -19017,7 +19511,9 @@ body.side-right.rulers .sidecard { left: 32px; }
   $("export").addEventListener("click", function () {
     if (!state.img) return;
     pageChoice.how = "all"; $("expSplit").checked = false;
+    vidHold();
     $("expPages").hidden = !(doc && doc.pages.length > 1);
+    $("pgAll").textContent = vid() ? "All notes" : "All pages"; $("pgCur").textContent = vid() ? "This frame" : "This page"; $("pgSome").style.display = vid() ? "none" : "";
     expNotes();
     openModal("pdfModal", doc ? "pdfFull" : "expPng");
   });
@@ -19059,7 +19555,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         g.drawImage(img, 0, 0);
         withPage(pg, function () { paintMarkup(g); });
         return canvasBytes(c, type === "png" ? "image/png" : "image/jpeg", type === "png" ? undefined : 0.9);
-      }).then(function (bytes) { files.push({ name: d.name + "_p" + (d.pages.indexOf(pg) + 1) + "_markup." + ext, bytes: bytes }); });
+      }).then(function (bytes) { files.push({ name: d.name + pageTag(d, pg) + "_markup." + ext, bytes: bytes }); });
     });
     chain.then(function () {
       if (files.length === 1) { saveBlob(new Blob([files[0].bytes], { type: type === "png" ? "image/png" : "image/jpeg" }), files[0].name, "Saved " + files[0].name + " (" + sizeText(files[0].bytes.length) + ").", true); return; }
@@ -19088,7 +19584,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (!state.img || exporting) return;
     if (pages === undefined || pages === null) {
       if (doc && $("pdfModal").classList.contains("open") && pageChoice.how === "some") { expNotes(); $("pgList").focus(); return; }   // (the pages typed cannot be read)
-      pages = doc ? doc.pages.slice() : null;
+      pages = doc ? chosenPages.call(null, pageChoice.how = "all") : null;
     }
     closeModal("pdfModal");
     exporting = true;
@@ -19210,7 +19706,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     stashPage();
     pages.slice().sort(function (a, b) { return doc.pages.indexOf(a) - doc.pages.indexOf(b); }).forEach(function (pg) {
       var src = pg.source;
-      withPage(pg, function () { fn(doc.pages.indexOf(pg) + 1, src.kind === "pdf" ? src.label + " p" + pg.n : src.label); });
+      withPage(pg, function () { fn((doc.video ? pages : doc.pages).indexOf(pg) + 1, src.kind === "pdf" ? src.label + " p" + pg.n : src.label); });
     });
   }
   // The n of the 1:n a title block's Scale cell says, 0 when it says no 1:n (NTS). Written as drawings write it: 1:50,
@@ -19372,7 +19868,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   // email or a document, and as tab-separated text, which Excel pastes into cells. Numbers are written with the
   // decimal mark of the CSV format, which is Excel's. A browser that cannot put a table there gets the text alone.
   function copyTotals() {
-    var t = totalsOf(doc ? doc.pages.slice() : null), fmt = csvFmt();
+    var t = totalsOf(doc ? docPages() : null), fmt = csvFmt();
     if (!t.groups) { status("No take-offs to copy yet."); return; }
     var esc = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };
     var cell = "border:1px solid #c8c8c8;padding:3px 8px;";
@@ -19521,7 +20017,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     }
   }
   // Open with the browser's own picker, which hands over a handle for each file to write back to
-  var PICK_TYPES = [{ description: "PDFs and pictures", accept: { "application/pdf": [".pdf"], "image/*": [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif"] } }];
+  var PICK_TYPES = [{ description: "PDFs, pictures and videos", accept: { "video/*": [".mp4", ".m4v", ".mov", ".webm"], "application/pdf": [".pdf"], "image/*": [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif"] } }];
   function pickFiles() {
     window.showOpenFilePicker({ multiple: true, types: PICK_TYPES }).then(openHandles, function (err) {
       if (err && err.name !== "AbortError") status("The files could not be opened.");
@@ -19564,7 +20060,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       if (o.notes.length || o.strokes.length || (o.pics || []).length || (o.edits || []).length) any = true;
       return [o.notes, o.strokes, o.pics || [], o.edits || [], ratioOf(o)];
     };
-    var marks = !doc ? mk(state) : [doc.pages.map(function (pg) {
+    var marks = !doc ? mk(state) : [doc.pages.filter(function (pg) { return !doc.video || hasMarkup(pg === cur ? state : pg); }).map(function (pg) {
       return [doc.sources.indexOf(pg.source), pg.n, pg.rot, pg.crop, pg.redact || null].concat(mk(pg === cur ? state : pg));   // the page on screen keeps its markup in state
     }), doc.sources.map(function (src) {
       var l = layersSet(src), t = src.talk && Object.keys(src.talk).length ? src.talk : null;
@@ -19596,6 +20092,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   // What is saved: the document's pages; an image or the blank canvas as the one page it would be in a document,
   // without making it one on screen (the view stays as it is)
   function saveSet() {
+    if (doc && doc.video) { var fr = docPages(); return { d: doc, pages: fr.length ? fr.concat(vidTable(fr)) : [doc.pages[doc.cur]] }; }
     if (doc) { stashPage(); return { d: doc, pages: doc.pages.slice() }; }
     var source = state.blank ? { kind: "blank", label: "Blank page", dpi: 96 } : imageSource(state.img, state.file, state.dpi || 96, state.name);
     var pg = newPage(source, 1, null, state.w * 72 / source.dpi, state.h * 72 / source.dpi, source.dpi / 72);
@@ -19692,7 +20189,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         if (gen !== docGen) { saving = false; status("Not saved: another file was opened."); return; }
         var t = { handle: h, name: h.name || name, from: "save", seen: null };
         return writeTo(t).then(function (r) {
-          if (doc && gen === docGen) { doc.label = t.name; doc.name = t.name.replace(/\.[^.]+$/, ""); state.name = doc.name; pageLabel(); }
+          if (doc && !doc.video && gen === docGen) { doc.label = t.name; doc.name = t.name.replace(/\.[^.]+$/, ""); state.name = doc.name; pageLabel(); }
           saved(t, r, gen);
         }, function (err) { saving = false; notSaved(t, err, gen); });
       }, function (err) {
