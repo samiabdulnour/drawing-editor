@@ -1353,6 +1353,8 @@ body.side-right.rulers .sidecard { left: 32px; }
   aside > #simplePanel .key[aria-pressed="true"] { background: var(--chosen); color: var(--on-chosen); }
   aside > #simplePanel :is(.key, .cmd):disabled { background: transparent; opacity: 0.35; }
   aside > #simplePanel .pc .chip { inset: 4px; border-radius: 6px; }
+  /* (Calibrate, in its Measure menu: the whole row) */
+  aside > #simplePanel .fly .ftail > .key.lbl { width: 100%; }
 }
 /* A phone on its side is still a phone (the queries above take a touch screen under 500 px tall as one), its
    cards down the left as a computer's column is: the tools (the menu key with them), then the tool's settings, the
@@ -1561,7 +1563,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       <div class="pdfkeys" id="penWords" role="group" aria-label="On the PDF's words" hidden><p class="bhead"><span class="nm">On the PDF's words</span></p></div>
       <div class="pal" id="penColors" data-one role="group" aria-label="Colour"></div>
       <div class="keys" id="penWidth" role="group" aria-label="Width"></div>
-      <!-- rolled down (More): the four line types, each key with its menu of all ten -->
+      <!-- rolled down (More): the four line types, each key with its menu of all twelve -->
       <div class="keys" id="penLines" role="group" aria-label="Line types"></div>
       <!-- Shapes' last row: the fill, a switch with a menu of its looks, and the fill's colour; rolled up the Width and
            Line keys before them, rolled down the brush and See-through after them -->
@@ -1912,6 +1914,7 @@ body.side-right.rulers .sidecard { left: 32px; }
             <option value="arial">Arial</option>
             <option value="verdana">Verdana</option>
             <option value="opensans">Open Sans</option>
+            <option value="plex">IBM Plex Sans</option>
             <option value="condensed">IBM Plex Sans Condensed</option>
             <option value="roboto">Roboto</option>
             <option value="mono">IBM Plex Mono</option>
@@ -2149,6 +2152,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     arial:     { family: 'Arial, "Arimo", sans-serif' },
     verdana:   { family: 'Verdana, "Open Sans", sans-serif' },
     opensans:  { family: '"Open Sans", sans-serif' },
+    plex:      { family: '"IBM Plex Sans", sans-serif' },
     condensed: { family: '"IBM Plex Sans Condensed", sans-serif' },
     roboto:    { family: '"Roboto", sans-serif' },
     mono:      { family: '"IBM Plex Mono", monospace' }
@@ -2274,6 +2278,9 @@ body.side-right.rulers .sidecard { left: 32px; }
     star:    { name: "Star", title: "Star · drag from corner to corner; it keeps its shape", svg: '<path d="M16 4 18 10.1 24.4 10.1 19.2 13.9 21.2 20 16 16.2 10.8 20 12.8 13.9 7.6 10.1 14 10.1z"/>', closed: true },
     cross:   { name: "Cross", title: "Cross (X) · drag from corner to corner; it stays square", svg: '<path d="M11 4.5 16 9.5 21 4.5 23.5 7 18.5 12 23.5 17 21 19.5 16 14.5 11 19.5 8.5 17 13.5 12 8.5 7z"/>', closed: true },
     tick:    { name: "Tick", title: "Tick (\u2713) · drag from corner to corner; it keeps its shape", svg: '<path d="M10 10.6 13.3 13.9 22 5.3 24.4 7.7 13.3 18.8 7.6 13.1z"/>', closed: true },
+    plus:    { name: "Plus", title: "Plus · drag from corner to corner; it stays square", svg: '<path d="M13 4h6v5h5v6h-5v5h-6v-5H8V9h5z"/>', closed: true },
+    trap:    { name: "Trapezium", title: "Trapezium · drag from corner to corner", svg: '<path d="M10.5 5h11L27 19H5z"/>', closed: true },
+    rtri:    { name: "Right-angled triangle", title: "Right-angled triangle · drag from corner to corner", svg: '<path d="M6 4v15.5h20z"/>', closed: true },
     polygon: { name: "Polygon", title: "Polygon · click corners, double-click or Enter closes it", touch: "Polygon · tap corners, double-tap closes it", closed: true,
                svg: '<path d="M5 17 10 5 25 7 27 18z"/><rect x="3" y="15" width="4" height="4" fill="#fff" stroke-width="1.3" stroke-linejoin="miter"/><rect x="8" y="3" width="4" height="4" fill="#fff" stroke-width="1.3" stroke-linejoin="miter"/><rect x="23" y="5" width="4" height="4" fill="#fff" stroke-width="1.3" stroke-linejoin="miter"/><rect x="25" y="16" width="4" height="4" fill="#fff" stroke-width="1.3" stroke-linejoin="miter"/>' },
     barrow:  { name: "Block arrow", title: "Block arrow · drag from its tail to its tip", svg: '<path d="M4 9.5h13V4.5L28 12 17 19.5v-5H4z" stroke-linejoin="miter"/>', closed: true }
@@ -2287,11 +2294,11 @@ body.side-right.rulers .sidecard { left: 32px; }
   var PEN_FORMS = ["free", "poly", "curve"];
   // The Shapes tool's row of four shapes: Rectangle, a slot holding Rounded rectangle, Pill, Diamond or Parallelogram, a
   // slot holding Circle (corner to corner), Circle from the centre, Ellipse from the centre or Circle by two points, a
-  // slot holding a regular polygon (Triangle, Pentagon, Hexagon or Octagon), a Star, a Cross (X), a Tick, a Polygon
+  // slot holding a regular polygon (Triangle, Pentagon, Hexagon or Octagon), a Star, a Cross (X), a Plus, a Tick, a Trapezium, a Right-angled triangle, a Polygon
   // clicked out corner by corner, or a Block arrow. (A polyline or a curve, Shapes' before, is the Pen's and the
   // Highlighter's.)
-  var SHAPE_FIXED = ["rect"], SHAPE_GROUPS = [["round", "pill", "diamond", "para"], ["ellipse", "circleC", "ellipseC", "circle2"], ["tri", "pent", "hex", "oct", "star", "cross", "tick", "polygon", "barrow"]], SHAPE_SLOT_AT = [1, 2, 3];
-  var SHAPE_OTHERS = ["Rounded rectangle, pill, diamond or parallelogram", "Circle from corner to corner, from the centre, or by two points", "Polygon, star, cross, tick or block arrow"];
+  var SHAPE_FIXED = ["rect"], SHAPE_GROUPS = [["round", "pill", "diamond", "para"], ["ellipse", "circleC", "ellipseC", "circle2"], ["tri", "pent", "hex", "oct", "star", "cross", "plus", "tick", "trap", "rtri", "polygon", "barrow"]], SHAPE_SLOT_AT = [1, 2, 3];
+  var SHAPE_OTHERS = ["Rounded rectangle, pill, diamond or parallelogram", "Circle from corner to corner, from the centre, or by two points", "Polygon, star, cross, plus, tick, trapezium or block arrow"];
   var CENTRE_FORMS = { circleC: true, ellipseC: true, circle2: true };
   function shapeForms() { return SHAPE_FIXED.concat.apply(SHAPE_FIXED, SHAPE_GROUPS); }
   function shapeGroup(f) { for (var g = 0; g < SHAPE_GROUPS.length; g++) if (SHAPE_GROUPS[g].indexOf(f) >= 0) return g; return -1; }
@@ -2387,7 +2394,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   }
   // the size the head at line s's end (or, start true, at its start) is drawn at (a multiple of the medium)
   function headK(s, start) { return END_SIZES[start ? startSize(s) : endSize(s)].k; }
-  // Lines (the stroke's dash): one key, its menu all ten (LINE_FIXED were the row's three, LINE_SLOT its slot's). The
+  // Lines (the stroke's dash): one key, its menu all twelve (LINE_FIXED were the row's three, LINE_SLOT its slot's). The
   // renderer draws the ones it knows; the rest are kept.
   var LINES = {
     "":         { name: "Solid", svg: '<path d="M3 12h26"/>' },
@@ -2398,10 +2405,12 @@ body.side-right.rulers .sidecard { left: 32px; }
     long:       { name: "Long dash", svg: '<path d="M3 12h26" stroke-dasharray="11 5"/>' },
     dashdotdot: { name: "Dash-dot-dot", svg: '<path d="M3 12h26" stroke-dasharray="7 4 0 4 0 4"/>' },
     centre:     { name: "Centre line", svg: '<path d="M3 12h26" stroke-dasharray="12 3 2 3"/>' },
+    phantom:    { name: "Phantom line", title: "Phantom line · a long dash and two short ones: a boundary, or what is not there yet", svg: '<path d="M3 12h26" stroke-dasharray="10 3 2 3 2 3"/>' },
+    wide:       { name: "Spaced dash", svg: '<path d="M3 12h26" stroke-dasharray="5 9"/>' },
     hidden:     { name: "Hidden", svg: '<path d="M3 12h26" stroke-dasharray="2 4"/>' },
     "break":    { name: "Break line", svg: '<path d="M3 12h9.5l1.5-4.5 3 9 1.5-4.5h9.5"/>' }
   };
-  var LINE_FIXED = ["", "dash", "cloud"], LINE_SLOT = ["dot", "dashdot", "long", "dashdotdot", "centre", "hidden", "break"];
+  var LINE_FIXED = ["", "dash", "cloud"], LINE_SLOT = ["dot", "dashdot", "long", "dashdotdot", "centre", "phantom", "hidden", "wide", "break"];
   // Brushes (the stroke's tip): one key, its flyout holding all eight, inks then dry ones. Each pictogram is an S stroke
   // as the brush lays it down (Calligraphy's worked out as its nib draws it, calliSvg).
   var S_STROKE = "M6 16C11 4 21 20 26 8";
@@ -2435,10 +2444,10 @@ body.side-right.rulers .sidecard { left: 32px; }
   // file may hold, in the order a panel offers them, with what each is called. Anything else reads as the round tip,
   // or a solid line ("").
   var TIPS = Object.freeze(["round", "square", "soft", "pen", "brushpen", "calli", "pencil", "charcoal"]);
-  var DASHES = Object.freeze(["", "dash", "cloud", "dot", "dashdot", "long", "dashdotdot", "centre", "hidden", "break"]);
+  var DASHES = Object.freeze(["", "dash", "cloud", "dot", "dashdot", "long", "dashdotdot", "centre", "phantom", "hidden", "wide", "break"]);
   var TIP_NAMES = Object.freeze({ round: "Round", square: "Square", soft: "Soft circle", pen: "Pen", brushpen: "Brush pen", calli: "Calligraphy", pencil: "Pencil", charcoal: "Charcoal" });
   var DASH_NAMES = Object.freeze({ "": "Solid", dash: "Dashed", cloud: "Cloud", dot: "Dotted", dashdot: "Dash-dot", long: "Long dash",
-                                   dashdotdot: "Dash-dot-dot", centre: "Centre line", hidden: "Hidden", "break": "Break line" });
+                                   dashdotdot: "Dash-dot-dot", centre: "Centre line", phantom: "Phantom line", hidden: "Hidden", wide: "Spaced dash", "break": "Break line" });
   function tipOk(v) { return TIPS.indexOf(v) >= 0 ? v : "round"; }
   function dashOk(v) { return DASHES.indexOf(v) >= 0 ? v : ""; }
   // a pencil line's grain comes from a number of its own, picked when it is drawn (see grainOn)
@@ -2578,7 +2587,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   // tracking (thousandths of an em), a background, and one to four columns with a gutter between them (in ems). A text
   // made before it had these takes the notes' face, bold and case.
   // the cases (as typed, capitals, lower case, title case), alignments and lists a text can have
-  var CASES = ["", "upper", "lower", "title", "sentence"], ALIGNS = ["left", "center", "right", "justify"], VALIGNS = ["top", "middle", "bottom", "justify"], LISTS = ["", "bullet", "check", "number", "letter", "dash"];
+  var CASES = ["", "upper", "lower", "title", "sentence"], ALIGNS = ["left", "center", "right", "justify"], VALIGNS = ["top", "middle", "bottom", "justify"], LISTS = ["", "bullet", "check", "number", "letter", "dash", "arrow", "capital", "roman"];
   var LEAD = 1.2, GAP = 1.5, TYPE_KEYS = ["font", "bold", "italic", "under", "strike", "caps", "align", "valign", "list", "lead", "track", "bg", "out", "cols", "gap"];
   // a frame's outline, in the words' colour: thin, medium, thick or heavy, its weight a share of the type size
   var OUTS = ["thin", "medium", "thick", "heavy"], OUT_W = { thin: 0.05, medium: 0.1, thick: 0.18, heavy: 0.28 };
@@ -2628,6 +2637,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     return true;
   }
   // a list's letters: a to z, then aa, ab…
+  function roman(k) { var s = ""; [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]].forEach(function (a) { while (k >= a[0]) { s += a[1]; k -= a[0]; } }); return s; }
   function alpha(k) { var s = ""; for (; k > 0; k = Math.floor((k - 1) / 26)) s = String.fromCharCode(97 + (k - 1) % 26) + s; return s; }
   // a line's letters as they are seen: an accent typed as a character of its own, or an emoji with a skin tone, is one
   var graphemer = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
@@ -2640,7 +2650,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var paras = cased(n.text || "", t.caps).split("\n"), raw = (n.text || "").split("\n"), k = 0;
     // each paragraph of a list starts with its mark; the lines hang at one indent, past the widest mark
     var marks = paras.map(function (p) {
-      return !t.list || !p.trim() ? "" : t.list === "bullet" ? "\u2022" : t.list === "check" ? "\u2610" : t.list === "dash" ? "\u2013" : t.list === "letter" ? alpha(++k) + "." : (++k) + ".";
+      return !t.list || !p.trim() ? "" : t.list === "bullet" ? "\u2022" : t.list === "check" ? "\u2610" : t.list === "dash" ? "\u2013" : t.list === "arrow" ? "\u2192" : t.list === "letter" ? alpha(++k) + "." : t.list === "capital" ? alpha(++k).toUpperCase() + "." : t.list === "roman" ? roman(++k) + "." : (++k) + ".";
     });
     var ind = 0;
     marks.forEach(function (m) { if (m) ind = Math.max(ind, (t.list === "check" ? fs * CHECK_BOX : trackedW(c, m, tr)) + fs * 0.45); });
@@ -3489,7 +3499,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   // A stroke as the dense run of points it is actually drawn through (the pen smooths between its raw points).
   // What the Draw tool draws: a line (freehand), or a shape between where the button went down and where it is let go.
   // A curve and a polyline are clicked out point by point instead (see takeDown), through as many points as wanted.
-  var SHAPE_KINDS = ["", "arrow", "rect", "round", "pill", "ellipse", "curve", "poly", "barrow", "tri", "pent", "hex", "oct", "star", "cross", "tick", "diamond", "para"];
+  var SHAPE_KINDS = ["", "arrow", "rect", "round", "pill", "ellipse", "curve", "poly", "barrow", "tri", "pent", "hex", "oct", "star", "cross", "tick", "diamond", "para", "plus", "trap", "rtri"];
   function byPoints(s) { return s.shape === "curve" || s.shape === "poly"; }
   // a shape with an inside, which a fill can fill: one dragged from corner to corner, a block arrow, a curve or a
   // polyline closed on its first point (not the arrow, offered before, nor a line)
@@ -3511,9 +3521,11 @@ body.side-right.rulers .sidecard { left: 32px; }
   var NGONS = { tri: [3, -Math.PI / 2], pent: [5, -Math.PI / 2], hex: [6, -Math.PI * 2 / 3], oct: [8, -Math.PI * 5 / 8], star: [5, -Math.PI / 2, 0.382],
     cross: [[-0.4, -0.6], [0, -0.2], [0.4, -0.6], [0.6, -0.4], [0.2, 0], [0.6, 0.4], [0.4, 0.6], [0, 0.2], [-0.4, 0.6], [-0.6, 0.4], [-0.2, 0], [-0.6, -0.4]],
     tick: [[-6.656, -1.515], [-3, 2.141], [6.656, -7.515], [9.344, -4.828], [-3, 7.515], [-9.344, 1.172]],
-    // a diamond and a parallelogram fill the box they are dragged to, whatever its shape (FREE_NGONS)
-    diamond: [[0, -0.75], [1, 0], [0, 0.75], [-1, 0]], para: [[-0.5, -0.5], [1, -0.5], [0.5, 0.5], [-1, 0.5]] }, ngonMemo = {};
-  var FREE_NGONS = { diamond: true, para: true };
+    // a diamond, a parallelogram, a trapezium and a right-angled triangle fill the box they are dragged to, whatever its shape (FREE_NGONS)
+    diamond: [[0, -0.75], [1, 0], [0, 0.75], [-1, 0]], para: [[-0.5, -0.5], [1, -0.5], [0.5, 0.5], [-1, 0.5]],
+    trap: [[-0.5, -0.64], [0.5, -0.64], [1, 0.64], [-1, 0.64]], rtri: [[-1, -0.78], [1, 0.78], [-1, 0.78]],
+    plus: [[-0.375, -1], [0.375, -1], [0.375, -0.375], [1, -0.375], [1, 0.375], [0.375, 0.375], [0.375, 1], [-0.375, 1], [-0.375, 0.375], [-1, 0.375], [-1, -0.375], [-0.375, -0.375]] }, ngonMemo = {};
+  var FREE_NGONS = { diamond: true, para: true, trap: true, rtri: true };
   // a regular polygon's corners and middle in a box from 0 to 1 each way, and the box's width over its height
   function ngonUnit(kind) {
     if (ngonMemo[kind]) return ngonMemo[kind];
@@ -3966,6 +3978,8 @@ body.side-right.rulers .sidecard { left: 32px; }
     long:       { round: [6, 3.4],                 square: [5.5, 2] },
     dashdotdot: { round: [3, 2.4, 0, 2.4, 0, 2.4], square: [3, 1.3, 1, 1.3, 1, 1.3] },
     centre:     { round: [5.9, 2.4, 0.85, 2.4],    square: [5.4, 1.3, 1.5, 1.3] },
+    phantom:    { round: [5.9, 2.4, 0.85, 2.4, 0.85, 2.4], square: [5.4, 1.3, 1.5, 1.3, 1.5, 1.3] },
+    wide:       { round: [3, 6],                   square: [3, 4.6] },
     hidden:     { round: [1, 3.4],                 square: [1.6, 2] }
   };
   function dashOf(s, lw) {
@@ -7330,7 +7344,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     el._cfg = cfg;
     if (el._sig === sig) return;
     if (kitFlyNow && el.contains(kitFlyNow.el)) return;          // (not while its menu is open)
-    var seen = {}, opts = [].concat(cfg.fixed, cfg.slots || [], cfg.options || [], [].concat.apply([], cfg.slotOptions || [])).filter(function (v) { var k = String(v); if (seen[k]) return false; seen[k] = true; return true; });
+    var seen = {}, opts = [].concat(cfg.fixed, cfg.slots || [], cfg.options || [], [].concat.apply([], cfg.slotOptions || [])).filter(function (v) { var k = String(v); if (seen[k] || cfg.skip && cfg.skip === v && cfg.value !== v) return false; seen[k] = true; return true; });
     el.innerHTML = "";
     var b, open = function () {
       if (kitFlyNow && kitFlyNow.opener === b) { kitFlyClose(true); return; }
@@ -7357,7 +7371,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         span.className = "slot";
         var open = function () {
           var c = el._cfg;
-          kitFlyOpen(el, tri, { label: c.flyLabel, kind: c.kind, options: c.slotOptions ? c.slotOptions[k] : c.options, marked: v, item: c.item, preview: c.preview, own: c.own, tail: c.tail ? c.tail(k) : null,
+          kitFlyOpen(el, tri, { label: c.flyLabel, kind: c.kind, options: c.slotOptions ? c.slotOptions[k] : c.options, marked: v, item: c.item, preview: c.preview, own: c.own, more: c.more ? c.more(k) : null, tail: c.tail ? c.tail(k) : null,
             pick: function (w) {
               var cc = el._cfg;
               if (cc.fixed.indexOf(w) < 0 && cc.slots.indexOf(w) < 0) cc.fill(k, w);   // what a row shows already is just used
@@ -7433,6 +7447,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       fly.appendChild(cap);
       mo.options.forEach(function (v) {
         var it = mo.item(v), b = kitKey(it.name, it.svg, { v: v, title: it.title });
+        if (mo.named) b.classList.add("half");
         b.setAttribute("aria-pressed", String(Array.isArray(mo.marked) ? mo.marked.indexOf(v) >= 0 : v === mo.marked));
         if (mo.ids && mo.ids[v]) b.id = mo.ids[v];
         add(b, v, mo);
@@ -7442,13 +7457,16 @@ body.side-right.rulers .sidecard { left: 32px; }
     var tail = cfg.tail || null, tailHome = tail && tail.parentNode;
     if (tail) fly.appendChild(tail);
     row.appendChild(fly);
-    // (on a phone, where the rows sit side by side, it spans the panel under its row, whatever the row's place)
+    // (on a phone, where the rows sit side by side, it spans the panel, whatever the row's place)
     var pan = PHONE.matches && row.closest(".panel");
     if (pan) {
-      var pr = pan.getBoundingClientRect(), rr = (fly.offsetParent || row).getBoundingClientRect();
-      // (eight keys a row, as the card's own row; kept on the screen)
-      fly.style.width = "calc(var(--grid2) + 16px)";
-      var fw = fly.getBoundingClientRect().width, fx = Math.max(4, Math.min(pr.left, window.innerWidth - 4 - fw));
+      var pr = pan.getBoundingClientRect(), rr = (fly.offsetParent || row).getBoundingClientRect(), ok = opener.closest(".slot") || opener;
+      // (eight keys a row, as the card's own row; four where eight would leave a row short; kept on the screen)
+      var sets = [cfg.options.length + (cfg.own ? 1 : 0)].concat([].concat(cfg.more || []).filter(function (mo) { return !mo.named; }).map(function (mo) { return mo.options.length; }));
+      var k1 = fly.querySelector(".key:not(:has(> .lw)), .pc"), words = !!fly.querySelector(":scope > .key:not(.half):has(> .lw)"), four = (!words || !!cfg.more) && !(sets.length === 1 && sets[0] === 4 && tail) && sets.some(function (n) { return n % 8; });
+      if (k1 && sets[0]) { var per = four || cfg.more && sets.every(function (n) { return n === 4; }) ? 4 : 8; fly.style.width = "calc(" + per * k1.getBoundingClientRect().width + "px + " + (per - 1) + " * var(--gap) + 16px)"; }
+      else fly.style.width = "calc(var(--grid2) + 16px)";
+      var fw = fly.getBoundingClientRect().width, or = ok.getBoundingClientRect(), fx = Math.max(4, Math.min(four ? Math.max(pr.left, or.left + or.width / 2 - fw / 2) : pr.left, (four ? Math.min(pr.right, window.innerWidth - 4) : window.innerWidth - 4) - fw));
       fly.style.left = (fx - rr.left) + "px";
       if (LAND.matches) {
         // (on its side, the settings are a column at the left: the flyout opens beside the card, level with its key)
@@ -7462,19 +7480,16 @@ body.side-right.rulers .sidecard { left: 32px; }
       fly.style.top = (fly.offsetTop - (ft.top - upTo)) + "px"; fly.classList.add("up");
       }
     }
-    // In the column on a computer's screen, a flyout with no room under its row (above the column's foot) opens over
-    // the row instead, when there is room there: the column never grows a scroll bar to show it.
-    var col = row.closest("aside");
+    // In the column on a computer's screen a menu always opens downwards, under its key, never over it: where the
+    // column ends first it grows to hold the menu while it is open (and scrolls to it where the window is too short)
+    var col = row.closest("aside"), colAt = col ? col.scrollTop : 0;
     if (!pan && col && getComputedStyle(col).position === "absolute") {
-      var cr = col.getBoundingClientRect(), fr = fly.getBoundingClientRect(), up = (opener.closest(".slot") || opener).getBoundingClientRect().top - 4 - fr.height;
-      if (fr.bottom > cr.bottom && up >= cr.top) { fly.style.top = (fly.offsetTop - (fr.top - up)) + "px"; fly.classList.add("up"); }
-      // (no room over it either, as under Simple's one row of Text keys: the column grows to hold it while it is open,
-      // rather than scrolling its cards up)
-      else if (fr.bottom > cr.bottom) { col.style.paddingBottom = Math.ceil(fr.bottom - cr.bottom + 8) + "px"; col._flyPad = true; }
+      var cr = col.getBoundingClientRect(), fr = fly.getBoundingClientRect();
+      if (fr.bottom + 8 > cr.bottom) { col.style.paddingBottom = Math.ceil(fr.bottom - cr.bottom + 24) + "px"; col._flyPad = true; }
     }
     opener.setAttribute("aria-expanded", "true");
     var slot = opener.closest(".slot"); if (slot) slot.classList.add("open");
-    kitFlyNow = { el: fly, row: row, opener: opener, cfg: cfg, tail: tail, tailHome: tailHome };
+    kitFlyNow = { el: fly, row: row, opener: opener, cfg: cfg, tail: tail, tailHome: tailHome, col: col, colAt: colAt };
     var first = fly.querySelector('[aria-pressed="true"]') || fly.querySelector("button");
     kitFlyQuiet = true;                     // the keyboard goes to what it holds, which is not a preview
     if (first) first.focus({ preventScroll: true });
@@ -7487,7 +7502,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var had = f.el.contains(document.activeElement);
     if (f.tail && f.tailHome) f.tailHome.appendChild(f.tail);
     f.el.remove();
-    var fc = f.row.closest("aside"); if (fc && fc._flyPad) { fc.style.paddingBottom = ""; fc._flyPad = false; }
+    var fc = f.row.closest("aside"); if (fc && fc._flyPad) { fc.style.paddingBottom = ""; fc._flyPad = false; fc.scrollTop = f.colAt; }
     f.opener.setAttribute("aria-expanded", "false");
     var slot = f.opener.closest(".slot"); if (slot) slot.classList.remove("open");
     if (f.cfg.preview) f.cfg.preview(null);
@@ -7773,6 +7788,15 @@ body.side-right.rulers .sidecard { left: 32px; }
     } else out = '<rect x="3" y="' + y + '" width="24" height="' + t + '" rx="' + t / 2 + '"' + op + "/>";
     return '<svg class="pg w" viewBox="0 0 30 20" width="30" height="20" fill="currentColor" aria-hidden="true">' + out + "</svg>";
   }
+  // Sketching as one of the Pen's forms, for the menus that hold all its ways to draw (Simple's Pen key; a phone's):
+  // freehand, evened out as it is let go
+  var PEN_MENU = ["free", "sketch", "poly", "curve"];
+  var SKETCH_ITEM = { name: "Sketching", title: "Sketching · freehand, evened out into a smooth curve as you let go", svg: kitSvg('<path d="M4 19C8 8 12 7 16 12.5S24 18 28 7"/><path d="M7.5 3.5v4M5.5 5.5h4" stroke-width="1.5"/>', true) };
+  function penFormNow(p) { return p.form === "free" && p.sketch ? "sketch" : p.form; }
+  function setPenForm(f) {
+    if (f === "sketch" || f === "free") state.pen.sketch = f === "sketch";
+    setForm(f === "sketch" ? "free" : f);
+  }
   function setForm(f) {
     // a curve being clicked out turns into a polyline, and back, with what it has so far, and the keyboard goes back
     // to the image for Enter, Backspace and Esc; any other form ends it
@@ -7848,12 +7872,12 @@ body.side-right.rulers .sidecard { left: 32px; }
       other: "Polyline or curve", flyLabel: "Polyline or curve", item: formItem, pick: setForm,
       fill: function (k, f) { state.pen.forms[2] = f; },
       preview: function (f) { penPreview(f ? { form: f } : null); } });
-    else if (kind !== "shape") kitRow($("penShape"), { sig: kind, kind: "key", fixed: kind === "hi" && PHONE.matches ? PEN_FORMS.concat(WORD_FORMS) : PEN_FORMS, value: wm && !PHONE.matches ? "" : p.form, marked: wm ? "w:" + wm : undefined,      // (a phone: one key, the way back to freehand, its menu marking what is on)
-      item: function (f) { return f.slice(0, 2) === "w:" ? wordItem(f) : formItem(f); },
-      pick: function (f) { if (f.slice(0, 2) === "w:") { setWords(f.slice(2)); return; } if (wordsOn()) state.words.on = ""; setForm(f); },
-      preview: function (f) { penPreview(f && f.slice(0, 2) !== "w:" ? { form: f } : null); } });
+    else if (kind !== "shape") kitRow($("penShape"), { sig: kind, kind: "key", fixed: kind === "hi" && PHONE.matches ? PEN_MENU.concat(WORD_FORMS) : PHONE.matches ? PEN_MENU : PEN_FORMS, value: wm && !PHONE.matches ? "" : PHONE.matches ? penFormNow(p) : p.form, marked: wm ? "w:" + wm : undefined,      // (a phone: one key, the way back to freehand, its menu marking what is on)
+      item: function (f) { return f.slice(0, 2) === "w:" ? wordItem(f) : f === "sketch" ? SKETCH_ITEM : formItem(f); },
+      pick: function (f) { if (f.slice(0, 2) === "w:") { setWords(f.slice(2)); return; } if (wordsOn()) state.words.on = ""; if (PHONE.matches) setPenForm(f); else setForm(f); },
+      preview: function (f) { penPreview(f && f.slice(0, 2) !== "w:" ? { form: f === "sketch" ? "free" : f } : null); } });
     else {
-      kitRow($("penShape"), { sig: kind + "|" + p.forms.join(), kind: "key", fixed: SHAPE_FIXED, slots: p.forms, slotOptions: SHAPE_GROUPS, slotAt: SHAPE_SLOT_AT, value: p.form,
+      kitRow($("penShape"), { sig: kind + "|" + p.forms.join(), kind: "key", fixed: SHAPE_FIXED, skip: "rtri", slots: p.forms, slotOptions: SHAPE_GROUPS, slotAt: SHAPE_SLOT_AT, value: p.form,
         other: "Other shape", others: SHAPE_OTHERS, flyLabel: "Shape for this slot", item: formItem,
         pick: setForm, fill: function (k, f) { state.pen.forms[k] = f; },
         preview: function (f) { penPreview(f ? { form: f } : null); } });
@@ -7867,20 +7891,19 @@ body.side-right.rulers .sidecard { left: 32px; }
         flip: fl ? "" : fface,
         preview: function (v) { penPreview(v != null ? { fill: v } : null); } });
       $("penSee").setAttribute("aria-pressed", String(!!p.see));
-      var lc = colorDef(p.color, "red").fill, fk = $("penFillc"), fcv = p.fillc || "";
+      var lc = colorDef(p.color, "red").fill, fk = $("penFillc"), lineC = String(p.color || "red").toLowerCase(), fcv = String(p.fillc || lineC).toLowerCase();
       // (each the shape in hand, as the Fill key draws it, its line in the line's colour round the fill's)
       var fcItem = function (v) {
-        if (!v) return { name: "As the line", fill: lc, svg: kitSvg(outlineWith(p.form, 'fill="' + lc + '" fill-opacity=".5" stroke="' + lc + '"'), true) };
-        return { name: kitColourName(v), svg: kitSvg(outlineWith(p.form, 'fill="' + colorDef(v, "white").fill + '" stroke="' + lc + '"'), true) };
+        return { name: kitColourName(v) + (String(v).toLowerCase() === lineC ? " · as the line" : ""), svg: kitSvg(outlineWith(p.form, 'fill="' + colorDef(v, "white").fill + '" stroke="' + lc + '"'), true) };
       };
       if (fk._lc !== lc + "|" + p.form) { fk._lc = lc + "|" + p.form; fk._v = undefined; }      // (redrawn for another line colour or shape)
-      kitMenuKey(fk, { value: fcv, title: "Fill colour · " + fcItem(fcv).name, kind: "colour", own: true, options: [""].concat(Object.keys(COLORS)), item: fcItem, flyLabel: "Fill colour",
+      kitMenuKey(fk, { value: fcv, title: "Fill colour · " + fcItem(fcv).name, kind: "colour", own: true, options: Object.keys(COLORS), item: fcItem, flyLabel: "Fill colour",
         // (a colour picked with the fill off puts on a solid fill in it, as before the switch)
-        pick: function (v) { state.pen.fillc = v || ""; if (v && !fillOk(state.pen.fill)) state.pen.fill = state.pen.fillLook = "solid"; sync(); },
-        preview: function (v) { penPreview(v != null ? { fillc: v, fill: fillOk(p.fill) || (v ? "solid" : p.fillLook) } : null); } });
+        pick: function (v) { state.pen.fillc = String(v).toLowerCase() === lineC ? "" : v; if (!fillOk(state.pen.fill)) state.pen.fill = state.pen.fillLook = "solid"; sync(); },
+        preview: function (v) { penPreview(v != null ? { fillc: v, fill: fillOk(p.fill) || "solid" } : null); } });
     }
-    // the line: rolled up one key, its menu all ten (ids: lineSolid, lineDash, lineCloud...); rolled down four keys,
-    // each with its corner menu of the ten to choose what it holds
+    // the line: rolled up one key, its menu all twelve (ids: lineSolid, lineDash, lineCloud...); rolled down four keys,
+    // each with its corner menu of the twelve to choose what it holds
     // the rolled-up key's face: the line in use and under it another, fainter (dashed under a solid line, solid under
     // any other), so that it says it is the key for the type of line
     var lineFace = function (d) {
@@ -8640,20 +8663,21 @@ body.side-right.rulers .sidecard { left: 32px; }
       },
       item: function (k) { return { name: NOTE_SHAPES[k].name, title: "Shape · " + NOTE_SHAPES[k].name, svg: kitSvg(NOTE_SHAPES[k].svg, true) }; },
       pick: setNoteShape, preview: function (k) { edPreview(k ? { shape: k } : null); },
-      more: [{ label: "Way up", options: ["level", "vertical"], marked: vert ? "vertical" : "level", ids: { level: "wayLevel", vertical: "wayVertical" },
+      // (one row of four: the way up, then the inside, one of each two in use)
+      more: [{ label: "Way up and inside", options: ["level", "vertical", "filled", "hollow"], marked: [vert ? "vertical" : "level", holl ? "hollow" : "filled"],
+        ids: { level: "wayLevel", vertical: "wayVertical", filled: "insideFilled", hollow: "insideHollow" },
         item: function (v) {
           return v === "vertical" ? { name: "Vertical", title: "Vertical · the words read upwards", svg: kitSvg('<rect x="9" y="1" width="14" height="22" rx="7" fill="currentColor" fill-opacity=".12"/><path d="M14 7v10M18 10v7"/>', true) }
-                                  : { name: "Level", title: "Level · the words read across", svg: kitSvg('<rect x="5" y="5" width="22" height="14" rx="7" fill="currentColor" fill-opacity=".12"/><path d="M11 10h10M11 14h7"/>', true) };
+            : v === "level" ? { name: "Level", title: "Level · the words read across", svg: kitSvg('<rect x="5" y="5" width="22" height="14" rx="7" fill="currentColor" fill-opacity=".12"/><path d="M11 10h10M11 14h7"/>', true) }
+            : v === "hollow" ? { name: "Hollow", title: "Hollow · an outline in the colour, white inside", svg: kitSvg('<rect x="5" y="5" width="22" height="14" rx="7" fill="#ffffff"/><path d="M11 10h10M11 14h7"/>', true) }
+            : { name: "Filled", title: "Filled · in the colour", svg: kitSvg('<rect x="5" y="5" width="22" height="14" rx="7" fill="currentColor"/><path d="M11 10h10M11 14h7" stroke="#ffffff"/>', true) };
         },
-        pick: function (v) { var on = v === "vertical"; setPicked(function (m) { m.vertical = on; }, function (l) { l.vertical = on; }); },
-        preview: function (v) { edPreview(v != null ? { vertical: v === "vertical" } : null); } },
-      { label: "Inside", options: ["filled", "hollow"], marked: holl ? "hollow" : "filled", ids: { filled: "insideFilled", hollow: "insideHollow" },
-        item: function (v) {
-          return v === "hollow" ? { name: "Hollow", title: "Hollow · an outline in the colour, white inside", svg: kitSvg('<rect x="5" y="5" width="22" height="14" rx="7" fill="#ffffff"/><path d="M11 10h10M11 14h7"/>', true) }
-                                : { name: "Filled", title: "Filled · in the colour", svg: kitSvg('<rect x="5" y="5" width="22" height="14" rx="7" fill="currentColor"/><path d="M11 10h10M11 14h7" stroke="#ffffff"/>', true) };
+        pick: function (v) {
+          var on = v === "vertical" || v === "hollow";
+          if (v === "vertical" || v === "level") setPicked(function (m) { m.vertical = on; }, function (l) { l.vertical = on; });
+          else setPicked(function (m) { if (on) m.outline = true; else delete m.outline; }, function (l) { l.outline = on; });
         },
-        pick: function (v) { var on = v === "hollow"; setPicked(function (m) { if (on) m.outline = true; else delete m.outline; }, function (l) { l.outline = on; }); },
-        preview: function (v) { edPreview(v != null ? { outline: v === "hollow" } : null); } }] };
+        preview: function (v) { edPreview(v == null ? null : v === "vertical" || v === "level" ? { vertical: v === "vertical" } : { outline: v === "hollow" }); } }] };
   }
   // a note's Fill key: a switch (off: none, the drawing showing through), its menu the colours (the Notes panel's and
   // Simple's)
@@ -8781,11 +8805,11 @@ body.side-right.rulers .sidecard { left: 32px; }
       var wkey = $("noteWordsKey"), wAuto = !look.inkc || String(look.inkc).toLowerCase() === asWords;
       if (wkey._auto !== wAuto) { wkey._auto = wAuto; wkey._v = undefined; }
       // (on a phone, where there is no room for their keys, its menu has the words' style and list under the colours)
-      var wStyle = PHONE.matches ? [{ label: "Style", options: ["italic", "under"], marked: ["italic", "under"].filter(function (k) { return look[k] === true; }), ids: { italic: "wItal", under: "wUnder" },
-          item: function (v) { var b = $(v === "italic" ? "noteItal" : "noteUnder"); return { name: v === "italic" ? "Italic" : "Underline", title: (v === "italic" ? "Italic" : "Underline") + (look[v] === true ? " · on" : " · off"), svg: b.innerHTML }; },
+      var wStyle = PHONE.matches ? [{ label: "Style", named: true, options: ["italic", "under"], marked: ["italic", "under"].filter(function (k) { return look[k] === true; }), ids: { italic: "wItal", under: "wUnder" },
+          item: function (v) { var b = $(v === "italic" ? "noteItal" : "noteUnder"); return { name: v === "italic" ? "Italic" : "Underline", title: (v === "italic" ? "Italic" : "Underline") + (look[v] === true ? " · on" : " · off"), svg: b.innerHTML + '<span class="lw">' + (v === "italic" ? "Italic" : "Underline") + "</span>" }; },
           pick: toggleNoteStyle, preview: function (v) { if (v == null) { edPreview(null); return; } var o = {}; o[v] = look[v] !== true; edPreview(o); } },
-        { label: "List", options: [""].concat(NOTE_LISTS), marked: noteList(look), ids: { "": "wListNone", bullet: "wListBul", number: "wListNum", dash: "wListDash", letter: "wListLet" },
-          item: function (v) { return LIST_ITEMS[v]; }, pick: setNoteList, preview: function (v) { edPreview(v != null ? { list: v } : null); } }] : null;
+        { label: "List", options: NOTE_LISTS, marked: noteList(look), ids: { bullet: "wListBul", number: "wListNum", dash: "wListDash", letter: "wListLet" },
+          item: function (v) { return LIST_ITEMS[v]; }, pick: function (v) { setNoteList(noteList(look) === v ? "" : v); }, preview: function (v) { edPreview(v != null ? { list: noteList(look) === v ? "" : v } : null); } }] : null;     // (the one on, again: none)
       kitMenuKey(wkey, { value: wk, title: (PHONE.matches ? "Words · colour, italic, underline and list · " : "Words colour · ") + (wAuto ? "Automatic" : kitColourName(wk)), kind: "colour", own: true, options: Object.keys(COLORS), item: wordsItem, flyLabel: "Words colour", more: wStyle,
         face: function (v) { return wAuto ? kitSvg('<path d="M7.5 17 12 5l4.5 12M9.1 13h5.8"/><path d="M5 20.5h14" stroke="' + colorDef(v, "black").fill + '" stroke-width="3" stroke-dasharray="2 2.5"/>') : inkItem(v).svg; },
         pick: setNoteWords, preview: function (v) { edPreview(v != null ? { inkc: v } : null); } });
@@ -8947,10 +8971,13 @@ body.side-right.rulers .sidecard { left: 32px; }
     check: { name: "Checkboxes", title: "Checkboxes · a box before each line you start with Enter; a click on a box ticks it", svg: '<svg class="pg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6h10M11 12h10M11 18h10"/><g stroke-width="1.5"><rect x="2.75" y="3.75" width="4.5" height="4.5" rx="0.75"/><rect x="2.75" y="9.75" width="4.5" height="4.5" rx="0.75"/><rect x="2.75" y="15.75" width="4.5" height="4.5" rx="0.75"/><path d="M3.9 6.1 4.9 7.1 6.4 5"/></g></svg>' },
     number: { name: "Numbers", title: "Numbers · 1, 2, 3 before each line you start with Enter", svg: '<svg class="pg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11"/><path d="M3.8 4.6 5.4 3.5v5M3.6 10.6c.3-.9 1-1.1 1.6-1.1.9 0 1.6.6 1.6 1.4 0 1.5-3.2 2.2-3.2 3.6h3.3M3.6 16c.3-.4.9-.6 1.5-.6.9 0 1.5.5 1.5 1.2s-.7 1.2-1.6 1.2c.9 0 1.7.5 1.7 1.3s-.7 1.3-1.6 1.3c-.7 0-1.3-.3-1.6-.8" stroke-width="1.5"/></svg>' },
     letter: { name: "Letters", title: "Letters · a, b, c before each line you start with Enter", svg: '<svg class="pg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11"/><g stroke-width="1.5"><circle cx="4.8" cy="6.4" r="1.6"/><path d="M6.4 4.6v3.6M3.4 9.4v4.6"/><circle cx="5" cy="12.4" r="1.6"/><path d="M6.23 16.97A1.6 1.6 0 1 0 6.23 19.03"/></g></svg>' },
+    arrow: { name: "Arrows", title: "Arrows · an arrow before each line you start with Enter", svg: kitSvg('<path d="M11 6h10M11 12h10M11 18h10"/><path d="M2.5 6H7M5.2 4.2 7 6 5.2 7.8M2.5 12H7M5.2 10.2 7 12 5.2 13.8M2.5 18H7M5.2 16.2 7 18 5.2 19.8" stroke-width="1.5"/>') },
+    capital: { name: "Capital letters", title: "Capital letters · A, B, C before each line you start with Enter", svg: kitSvg('<path d="M11 6h10M11 12h10M11 18h10"/><path d="M3 8.5 5 3.5l2 5M3.7 7h2.6M3.5 15.5v5h1.8a1.3 1.3 0 0 0 0-2.6H3.5M5 17.9a1.2 1.2 0 0 0 0-2.4H3.5" stroke-width="1.4"/>') },
+    roman: { name: "Roman numerals", title: "Roman numerals · i, ii, iii before each line you start with Enter", svg: kitSvg('<path d="M11 6h10M11 12h10M11 18h10"/><path d="M5 5v3M3.8 11v3M6.2 11v3M2.8 17v3M5 17v3M7.2 17v3M5 3v.01M3.8 9v.01M6.2 9v.01M2.8 15v.01M5 15v.01M7.2 15v.01" stroke-width="1.5"/>') },
     dash:  { name: "Dashes", title: "Dashes · a dash before each line you start with Enter", svg: kitSvg('<path d="M10 6h11M10 12h11M10 18h11M3 6h3.5M3 12h3.5M3 18h3.5"/>') }
   };
-  var LIST_ORDER = ["", "bullet", "dash", "check", "number", "letter"];
-  var LIST_IDS = { "": "listNone", bullet: "listBul", dash: "listDash", check: "listCheck", number: "listNum", letter: "listLet" };
+  var LIST_ORDER = ["", "bullet", "dash", "arrow", "check", "number", "letter", "capital", "roman"];
+  var LIST_IDS = { "": "listNone", bullet: "listBul", dash: "listDash", check: "listCheck", number: "listNum", letter: "listLet", arrow: "listArrow", capital: "listCap", roman: "listRoman" };
   var VALIGN_ITEMS = {
     top:    { name: "Top", svg: "M8 7.5h8M8 11h8" },
     middle: { name: "Middle", svg: "M8 10.25h8M8 13.75h8" },
@@ -9116,9 +9143,9 @@ body.side-right.rulers .sidecard { left: 32px; }
     var box = $("ownBox"), r = (btn.closest(".slot") || btn).getBoundingClientRect();
     ownPick = { onPick: onPick, snapped: false, btn: btn, hex: start };
     ownTake(start); box.hidden = false; ownPaint(start);
-    // under its key, or over it where there is more room, and always wholly on the screen
+    // under its key, as its menu was (over it on a phone, whose card is at the screen's foot), and always wholly on the screen
     var w = box.offsetWidth, h = box.offsetHeight, y = r.bottom + 6;
-    if (y + h > innerHeight - 8 && r.top - 6 - h >= 8) y = r.top - 6 - h;
+    if (PHONE.matches && y + h > innerHeight - 8 && r.top - 6 - h >= 8) y = r.top - 6 - h;
     box.style.left = Math.round(clamp(r.left, 8, Math.max(8, innerWidth - w - 8))) + "px";
     box.style.top = Math.round(clamp(y, 8, Math.max(8, innerHeight - h - 8))) + "px";
     $("ownField").focus({ preventScroll: true });
@@ -9701,11 +9728,11 @@ body.side-right.rulers .sidecard { left: 32px; }
   }
   // The line beside the logo: what is open, the page, its sheet and its scale ("A1 · 1:100", "A1 · no scale"); a
   // picture, which has no sheet, its size in pixels, and its scale once it has one.
-  var picName = "";
+  var openName = "";      // (the picture open as the image: not picName, which names a picture on the page)
   function docLine() {
     if (!state.img) return;
     var pg = doc ? doc.pages[doc.cur] : null, sh = sheetOf(pg), k = pageRatio(), el = $("docname");
-    var t = (pg ? doc.label + (doc.video ? "" : " · page " + (doc.cur + 1) + " of " + doc.pages.length) : picName) + " · " + (sh ? sh.name || sh.mm : (pg ? pg.w : state.w) + " × " + (pg ? pg.h : state.h) + " px");
+    var t = (pg ? doc.label + (doc.video ? "" : " · page " + (doc.cur + 1) + " of " + doc.pages.length) : openName) + " · " + (sh ? sh.name || sh.mm : (pg ? pg.w : state.w) + " × " + (pg ? pg.h : state.h) + " px");
     t += k ? " · 1:" + ratioText(k) : sh ? " · no scale" : "";
     if (el.textContent !== t) el.textContent = t;
     el.title = sh ? sh.mm + (k ? " · scale 1:" + ratioText(k) : " · no scale set: type it or Calibrate, under Measure") : "";
@@ -10355,7 +10382,9 @@ body.side-right.rulers .sidecard { left: 32px; }
   // two colours, three sizes and Delete. Measure is the dimension alone, with its scale. Everything else keeps what it
   // was set to, and comes back as it was when Simple is switched off.
   var SIMPLE_INK = { pen: { cols: ["red", "black"], widths: [1, 3] }, shape: { cols: ["red", "black"], widths: [1, 3] }, hi: { cols: ["yellow", "green"], widths: [6, 12] } };
-  var SIMPLE_SHAPES = shapeForms();
+  // (every menu's keys fill its rows of four: the one menu of them all, twenty, so without the right-angled triangle,
+  // which the Shapes panel's own menu has)
+  var SIMPLE_SHAPES = shapeForms().filter(function (f) { return f !== "rtri"; });
   function simpleOn() { return !!state.simple; }
   function simpleRow(row, label, els) {
     row.setAttribute("aria-label", label);
@@ -10394,7 +10423,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       return sp;
     };
     simpleEls = {
-      move: slot("simpleMove", "Move", "Select area or stamps"),
+      move: slot("simpleMove", "Move", "Select area, stamps and pictures"),
       forms: div("simpleForms"),
       note: tk("simpleNote", "Note", "toolNote", "Note (N): words in a shape, with a leader to what it is about", function () { state.simpleText = "note"; setTool("note"); sync(); render(); }),
       text: tk("simpleText", "Text", "toolText", "Text (X): words alone on the page, no shape or leader", function () { state.simpleText = "text"; setTool("text"); sync(); render(); }),
@@ -10430,24 +10459,26 @@ body.side-right.rulers .sidecard { left: 32px; }
     // the tools: the Pen's key holds Freehand, Polyline or Curve, Shapes' any of the Shapes tool's shapes, each chosen in
     // its corner menu
     var penForm = kind === "pen" && PEN_FORMS.indexOf(p.form) >= 0 ? p.form : PEN_FORMS.indexOf(state.simplePen) >= 0 ? state.simplePen : "free";
+    if (penForm === "free" && (kind === "pen" ? p : state.inks.pen).sketch) penForm = "sketch";      // (freehand with Sketching on)
     var shapeForm = kind === "shape" && SIMPLE_SHAPES.indexOf(p.form) >= 0 ? p.form : SIMPLE_SHAPES.indexOf(state.simpleShape) >= 0 ? state.simpleShape : "rect";
     var HI_SVG = '<path d="M5 16C8 7 12 6 15 11S22 18 27 8" stroke-width="5" stroke-opacity=".45"/>';
     simplePlace($("simpleRow1"), [e.forms, e.note]);
     $("simpleRow1").setAttribute("aria-label", "Tools");
     // (the Highlighter's key holds the freehand one, or words of the PDF highlighted, underlined or struck through)
     var hiForm = state.words.on ? "w:" + state.words.on : "hi";
-    kitRow(e.forms, { sig: "s|" + penForm + "|" + hiForm + "|" + shapeForm, kind: "key", fixed: [], slots: [penForm, hiForm, shapeForm], slotAt: [0, 1, null], slotOptions: [PEN_FORMS, ["hi"].concat(WORD_FORMS), SIMPLE_SHAPES],
-      value: !drawing ? "" : kind === "hi" ? hiForm : p.form,
-      others: ["Freehand, polyline or curve", "Freehand, or highlight, underline or strike through the PDF's words", "Every shape: rectangle, circle, polygon, star and more"], flyLabel: "What draws",
+    kitRow(e.forms, { sig: "s|" + penForm + "|" + hiForm + "|" + shapeForm, kind: "key", fixed: [], slots: [penForm, hiForm, shapeForm], slotAt: [0, 1, null], slotOptions: [PEN_MENU, ["hi"].concat(WORD_FORMS), SIMPLE_SHAPES],
+      value: !drawing ? "" : kind === "hi" ? hiForm : kind === "pen" ? penFormNow(p) : p.form,
+      others: ["Freehand, Sketching, polyline or curve", "Freehand, or highlight, underline or strike through the PDF's words", "Every shape: rectangle, circle, polygon, star and more"], flyLabel: "What draws",
       item: function (v) {
         if (v === "hi") return { name: "Highlighter", title: "Highlighter (H): freehand", svg: kitSvg(HI_SVG, true) + '<span class="lw">Freehand</span>' };
         if (v.slice(0, 2) === "w:") return wordItem(v);
+        if (v === "sketch") return SKETCH_ITEM;
         return { name: FORMS[v].name, title: (SIMPLE_SHAPES.indexOf(v) >= 0 ? "Shapes (S) · " : "Pen (D) · ") + (COARSE && FORMS[v].touch || FORMS[v].title), svg: kitSvg(FORMS[v].svg, true) };
       },
       pick: function (v) {
         if (v.slice(0, 2) === "w:") { setWords(v.slice(2)); return; }
         if (v === "hi") state.words.on = "";
-        var ink = v === "hi" ? "hi" : SIMPLE_SHAPES.indexOf(v) >= 0 ? "shape" : "pen", f = v === "hi" ? "free" : v;
+        var ink = v === "hi" ? "hi" : SIMPLE_SHAPES.indexOf(v) >= 0 ? "shape" : "pen", f = v === "hi" || v === "sketch" ? "free" : v;
         if (ink === "pen") state.simplePen = f;
         if (ink === "shape") state.simpleShape = f;
         // (Shapes comes on already holding the shape picked, so that what it says names it)
@@ -10457,10 +10488,11 @@ body.side-right.rulers .sidecard { left: 32px; }
         }
         if (state.tool !== "draw") setTool("draw");
         if (inkKind() !== ink) setInk(ink);
+        if (ink === "pen" && f === "free") state.pen.sketch = v === "sketch";
         if (state.pen.form !== f) setForm(f); else sync();
         render();
       },
-      fill: function (k, v) { if (k === 1) state.words.on = v === "hi" ? "" : v.slice(2); else if (k) state.simpleShape = v; else state.simplePen = v; } });
+      fill: function (k, v) { if (k === 1) state.words.on = v === "hi" ? "" : v.slice(2); else if (k) state.simpleShape = v; else state.simplePen = v === "sketch" ? "free" : v; } });
     simplePlace($("simpleRow2"), [e.text, e.meas, e.erase, e.move]);
     $("simpleRow2").setAttribute("aria-label", "More tools");
     e.note.setAttribute("aria-pressed", String(t === "note"));
@@ -10552,16 +10584,19 @@ body.side-right.rulers .sidecard { left: 32px; }
       toggle: function () { if (!plainMode(state.measMode)) state.measMode = "dim"; setTool("measure"); sync(); render(); },
       pick: function (v) { setMeasMode(v); } });
   }
-  // Simple's Move key: a click takes up Move; its corner menu, Select area and Stamps (which opens the Library in this
-  // card; a phone has no Library, so Select area alone)
+  // Simple's Move key: a click takes up Move; its corner menu, Select area, Stamps (which opens the Library in this
+  // card), Add picture and Paste picture (a phone has no Library: Select all notes is its fourth)
   function simpleMoveKey(on) {
-    var opts = PHONE.matches ? ["area"] : ["area", "stamps"];
-    var MOVE_PICKS = { area: { name: "Select area", btn: "areaSel" }, stamps: { name: "Stamps", btn: "stampKey" } };
+    var opts = PHONE.matches ? ["area", "pic", "paste", "all"] : ["area", "stamps", "pic", "paste"];
+    var MOVE_PICKS = { area: { name: "Select area", btn: "areaSel" }, stamps: { name: "Stamps", btn: "stampKey" },
+      pic: { name: "Add picture", title: $("picBtn").title, svg: simpleIcon("picBtn"), go: function () { $("addImg").click(); } },
+      paste: { name: "Paste picture", title: "Paste picture (Ctrl+V): the picture copied last, onto this page", svg: kitSvg('<path d="M9 4H6a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-14A1.5 1.5 0 0 0 18 4h-3"/><rect x="9" y="2.5" width="6" height="3.5" rx="1"/><path d="M7.5 17.5 11 13l2.5 3 1.5-1.5 2 3z"/>'), go: pastePicture },
+      all: { name: "Select all notes", title: "Select all notes", svg: kitSvg('<rect x="3.5" y="3.5" width="17" height="17" rx="1.5" stroke-dasharray="3 3"/><path d="M8 12.5l3 3 5.5-6.5"/>'), go: selectAll } };
     kitSwitch($("simpleMove"), { on: on, value: "area", marked: areaSel ? "area" : libOpen && !PHONE.matches ? "stamps" : null, options: opts, flyLabel: "Move", face: simpleIcon("toolMove"),
-      title: "Move (V): drag pictures and notes (corner: " + (PHONE.matches ? "Select area" : "Select area or stamps") + ")",
-      item: function (v) { var m = MOVE_PICKS[v]; return { name: m.name, title: $(m.btn).title, svg: $(m.btn).innerHTML }; },
+      title: "Move (V): drag pictures and notes (corner: " + (PHONE.matches ? "select area, pictures, select all" : "select area, stamps and pictures") + ")",
+      item: function (v) { var m = MOVE_PICKS[v]; return { name: m.name, title: m.title || $(m.btn).title, svg: m.svg || $(m.btn).innerHTML }; },
       toggle: function () { setTool("move"); sync(); render(); },
-      pick: function (v) { if (state.tool !== "move") { setTool("move"); sync(); } $(MOVE_PICKS[v].btn).click(); } });
+      pick: function (v) { var m = MOVE_PICKS[v]; if (state.tool !== "move") { setTool("move"); sync(); } if (m.go) m.go(); else $(m.btn).click(); } });
   }
   // Simple's Eraser key: a click takes up the Eraser; its corner menu, four sizes (a row) and, under them, the shapes
   var SIMPLE_ERASER = [[5, "Extra small"]].concat(ERASER_SIZES);
@@ -13209,6 +13244,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         mkey(fr, "Angled leader", kitSvg('<path d="M28 6H18L5 18"/>', true), ang,
           function () { setAll(function (x) { if (!ang) x.leader = "angled"; else { delete x.leader; delete x.shoulder; } }); },
           noLead ? "Angled leader · for a note with a leader" : "Angled leader · it leaves the note level, then bends to the spot", noLead);
+        mkey(fr, "Italic", $("noteItal").innerHTML, n.italic === true, function () { var i = n.italic !== true; setAll(function (x) { if (i) x.italic = true; else delete x.italic; }); });
         var er = mrow("Leader end"), endNow = noteEnd(n.end);
         ["", "arrow", "open", "none"].forEach(function (v) {
           mkey(er, NOTE_END[v].name, kitSvg(NOTE_END[v].svg, true), !noLead && endNow === v,
@@ -18408,7 +18444,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       closeAsk(true);
       readDpi(file).then(function (d) { if (d && token === loadToken && !doc) { state.dpi = d; state.dpiRead = true; sync(); } });
       state.blank = false; stage.classList.add("has-image");
-      picName = file.name || "Pasted image";
+      openName = file.name || "Pasted image";
       saveTo = null;               // a picture has no PDF to write into: its first Save is Save as
       here = handle && handle.kind === "file" ? { file: file, handle: handle, dir: (how && how.dir) || null, list: (how && how.list) || null, listSay: (how && how.listSay) || null } : null;
       sync(); render();
@@ -19305,6 +19341,21 @@ body.side-right.rulers .sidecard { left: 32px; }
   }, { passive: false });
   // a file let go anywhere else is not opened by the browser in place of the page (and the markup lost)
   ["dragover", "drop"].forEach(function (t) { document.addEventListener(t, function (e) { if (hasFiles(e)) e.preventDefault(); }); });
+  // the picture on the clipboard, by a key (Ctrl/Cmd+V does the same by itself): the browser may ask first
+  function pastePicture() {
+    var none = function () { status("There is no picture to paste: copy one first."); };
+    if (!navigator.clipboard || !navigator.clipboard.read) { status(COARSE ? "This browser cannot paste a picture from here. Use Add picture." : "This browser cannot paste from a key. Press Ctrl/Cmd+V."); return; }
+    navigator.clipboard.read().then(function (items) {
+      for (var i = 0; i < items.length; i++) {
+        var t = items[i].types.filter(function (x) { return x.indexOf("image/") === 0; })[0];
+        if (t) return items[i].getType(t).then(function (b) {
+          var f = new File([b], "Pasted picture." + t.slice(6).replace(/\+.*/, ""), { type: t });
+          if (state.blank && !hasWork()) loadFile(f); else addPicture(f);
+        });
+      }
+      none();
+    }).catch(function (e) { if (e && e.name === "NotAllowedError") status("The browser did not allow pasting. Allow the clipboard for this site" + (COARSE ? "." : ", or press Ctrl/Cmd+V.")); else none(); });
+  }
   document.addEventListener("paste", function (e) {
     var items = (e.clipboardData && e.clipboardData.items) || [];
     for (var i = 0; i < items.length; i++) {
@@ -21158,7 +21209,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       state.img = im; state.w = 1920; state.h = 1080; state.refW = 1920; state.refH = 1080; state.name = "markup"; state.file = null;
       view.zoom = 1; view.cx = state.w / 2; view.cy = state.h / 2;
       state.blank = true; stage.classList.add("has-image");
-      picName = "Blank canvas";
+      openName = "Blank canvas";
       sync(); render();
       showTitle();         // New is named once its canvas is there, not after what was open before
       bootDone();
@@ -21497,7 +21548,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     state.eraser = num(d.eraser, 3, 100, state.eraser);
     state.simple = d.simple === true;
     state.simplePen = PEN_FORMS.indexOf(d.simplePen) >= 0 ? d.simplePen : "free";
-    state.simpleShape = shapeForms().indexOf(d.simpleShape) >= 0 ? d.simpleShape : "rect";
+    state.simpleShape = SIMPLE_SHAPES.indexOf(d.simpleShape) >= 0 ? d.simpleShape : "rect";
     // Simple's keys: two colours and two widths for each ink, and three lines
     if (d.simpleUi && typeof d.simpleUi === "object") ["pen", "hi", "shape"].forEach(function (k) {
       var o = d.simpleUi[k]; if (!o || typeof o !== "object" || !SIMPLE_INK[k]) return;
