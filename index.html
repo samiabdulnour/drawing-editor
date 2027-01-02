@@ -7304,7 +7304,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     };
     cfg.options.forEach(function (v) {
       var it = cfg.item ? cfg.item(v) : null, b = cfg.kind === "colour" ? kitChip(v, it || {}) : kitKey(it.name, it.svg, { v: v, title: it.title });
-      b.setAttribute("aria-pressed", String(v === cfg.marked));
+      b.setAttribute("aria-pressed", String(Array.isArray(cfg.marked) ? cfg.marked.indexOf(v) >= 0 : v === cfg.marked));
       if (cfg.ids && cfg.ids[v]) b.id = cfg.ids[v];
       add(b, v);
     });
@@ -10459,13 +10459,12 @@ body.side-right.rulers .sidecard { left: 32px; }
       if (kind === "shape") kitSwitch(e.inkFill.firstChild, simpleFillCfg());
       simplePlace(r3, [e.col, e.width, e.line, kind === "shape" ? e.inkFill : ab].concat(PHONE.matches ? [e.styles] : []));
       // the arrowhead at the end: a switch, its menu every look (off: none)
-      var closed = !!FORMS[p.form].closed, on = closed ? "" : headOk(p.end), face = on || headOk(p.endLook) || "arrow";
-      kitSwitch($("simpleArrow"), { on: !!on, value: face, options: HEAD_KEYS, flyLabel: "Arrowhead",
-        title: closed ? "Arrow · for lines" : "Arrow · " + (on ? HEAD_LOOKS[on].name : "off: a click puts on " + HEAD_LOOKS[face].name.toLowerCase()),
+      var on = headOk(p.end), face = on || headOk(p.endLook) || "arrow";
+      if (kind !== "shape") kitSwitch($("simpleArrow"), { on: !!on, value: face, options: HEAD_KEYS, flyLabel: "Arrowhead",
+        title: "Arrow · " + (on ? HEAD_LOOKS[on].name : "off: a click puts on " + HEAD_LOOKS[face].name.toLowerCase()),
         item: function (v) { var h = HEAD_LOOKS[v]; return { name: h.name, title: h.title || h.name, svg: headSvg(v, false) }; },
         toggle: function () { state.pen.end = headOk(state.pen.end) ? "" : headOk(state.pen.endLook) || "arrow"; sync(); },
         pick: function (v) { state.pen.end = state.pen.endLook = v; sync(); }, flip: on ? "" : face });
-      $("simpleArrow").disabled = $("simpleArrowMenu").disabled = closed;
       r3.setAttribute("aria-label", "Colour, width, line and " + (kind === "shape" ? "fill" : "arrow"));
       r3.hidden = false;
     } else if (texting) {
@@ -10491,7 +10490,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       // row of eight is full)
       var face = tk === "text" ? look.font : state.font;
       simpleFace(e.font, fontSvg(face), "Typeface · " + fontName(face) + (tk === "note" ? " · every note" : ""));
-      simpleFace(e.words, $("txtB").innerHTML, tk === "text" ? "Text options · bold, italic, underline, align, case and lists" : "Text options · italic, underline, bold and case");
+      simpleFace(e.words, '<svg class="pg" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><text x="1.5" y="16" font-size="14" font-weight="700" font-family="Georgia, serif">B</text><text x="13.5" y="16" font-size="14" font-style="italic" font-family="Georgia, serif">I</text><path d="M2 19.2h19v1.8H2z"/></svg>', tk === "text" ? "Text options · bold, italic, underline, align, case and lists" : "Text options · italic, underline, bold and case");
       noteKeys.push(e.font, e.words);
       if (tk === "note" && !PHONE.matches) {
         kitOne(e.ink, { sig: "i", kind: "colour", fixed: [], options: Object.keys(COLORS), value: noteWordsKey(look), flyLabel: "Words colour", own: true,
@@ -10603,7 +10602,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (text || PHONE.matches) groups.push({ label: "List", options: lists, marked: lv,
       item: function (v) { return { name: LIST_ITEMS[v].name, title: LIST_ITEMS[v].name + (v === lv ? " · a click takes it off" : ""), svg: LIST_ITEMS[v].svg }; },
       pick: again(function (v) { var w = v === lv ? "" : v; if (text) textPick("list", w, !w); else setNoteList(w); }) });
-    kitFlyOpen(b.parentNode, b, { label: "Text options", kind: "key", options: [], more: groups });
+    kitFlyOpen(b.parentNode, b, { label: "Text options", kind: "key", options: groups[0].options, marked: on, item: groups[0].item, pick: groups[0].pick, more: groups.slice(1) });
   }
   // Shapes' Fill in Simple: a switch, its menu the four fills and, under them, the fill's colour (the line's, or its own)
   function simpleFillCfg() {
