@@ -18086,11 +18086,11 @@ body.side-right.rulers .sidecard { left: 32px; }
     doc.pages.sort(function (a, b) { return a.source.time - b.source.time; });
     doc.cur = doc.pages.indexOf(cur);
   }
-  // How long what is on a page stays up, in seconds: two for a line or a few words, then as long as reading takes, at
-  // 15 letters a second (about what subtitles are timed by) after a second to notice it. Nothing to set.
+  // How long what is on a page stays up, in seconds: one and a half for a line or a few words, then as long as reading takes,
+  // at 18 letters a second after half a second to notice it. Nothing to set.
   function vidShows(pg) {
     var n = pg.notes.reduce(function (sum, o) { return sum + String(o.text || "").replace(/\s+/g, " ").trim().length; }, 0);
-    return Math.max(2, Math.min(12, 1 + n / 15));
+    return Math.max(1.5, Math.min(9, 0.5 + n / 18));
   }
   // whether it is up at time t
   function vidUp(pg, t) { return t >= pg.source.time - 0.001 && t < pg.source.time + vidShows(pg); }
