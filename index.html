@@ -252,6 +252,8 @@ aside:has(> .panel:not([hidden])) > .section:not([hidden]) { margin: 12px 12px 0
 /* the Styles menu: a row for each style saved (a sample, its name, and a key for what can be done with it), then the
    name of a new one and the key that saves it */
 .panel .fly .ftail.styles { flex: 0 0 100%; min-width: 0; }
+.panel .fly .ftail.faces { flex: 0 0 100%; min-width: 0; gap: 2px; }
+.panel .faces .lrow { flex: none; white-space: nowrap; overflow: hidden; }
 .panel .styles .strows { display: flex; flex-direction: column; gap: 2px; max-height: calc(6.5 * (var(--key) + 2px)); overflow-y: auto; }
 .panel .styles .strow { position: relative; display: flex; flex: none; align-items: stretch; }
 .panel .styles .lrow { flex: 1 1 auto; width: auto; min-width: 0; height: auto; min-height: var(--key); gap: 8px; padding: 3px 26px 3px 4px; }
@@ -1505,6 +1507,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       <div class="keys" id="simpleRow1" role="group"></div>
       <div class="keys" id="simpleRow2" role="group"></div>
       <div class="keys" id="simpleRow3" role="group"></div>
+      <div class="keys" id="simpleRow4" role="group" aria-label="Words" hidden></div>
     </section>
     <section class="panel" id="penPanel" aria-labelledby="penTitle" hidden>
       <div class="tbar">
@@ -7236,7 +7239,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         span.className = "slot";
         var open = function () {
           var c = el._cfg;
-          kitFlyOpen(el, tri, { label: c.flyLabel, kind: c.kind, options: c.slotOptions ? c.slotOptions[k] : c.options, marked: v, item: c.item, preview: c.preview, own: c.own, tail: c.tail ? c.tail(k) : null,
+          kitFlyOpen(el, tri, { label: c.flyLabel, kind: c.kind, options: c.slotOptions ? c.slotOptions[k] : c.options, marked: v, item: c.item, preview: c.preview, own: c.own, tail: c.tail ? c.tail(k) : null, more: c.more ? c.more(k) : null,
             pick: function (w) {
               var cc = el._cfg;
               if (cc.fixed.indexOf(w) < 0 && cc.slots.indexOf(w) < 0) cc.fill(k, w);   // what a row shows already is just used
@@ -7383,7 +7386,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       if (a && a.tagName === "INPUT" && a.type !== "range" && f.el.contains(a) && a._was != null) { a.value = a._was; a.removeAttribute("aria-invalid"); }   // (a slider has set as it went)
       kitFlyClose(true); return;
     }
-    var down = f.cfg.list ? 2 : 4, step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: down, ArrowUp: -down }[e.key];   // (Styles: a row is its style and its key)
+    var down = f.cfg.list ? (f.cfg.list === 1 ? 1 : 2) : 4, step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: down, ArrowUp: -down }[e.key];   // (Styles: a row is its style and its key; list 1: a row is one key)
     if (step && at >= 0) { e.preventDefault(); e.stopPropagation(); items[clamp(at + step, 0, items.length - 1)].focus(); }
   }, true);
   // a press anywhere but on the flyout (or on what opened it, which closes it itself) closes it; so does the keyboard
@@ -9211,7 +9214,13 @@ body.side-right.rulers .sidecard { left: 32px; }
     // With a note selected the settings change it (and the selection it is part of). With none they are the
     // settings for the next note, so they can be picked before it is placed. Texts have settings of their own.
     var asText = ps.length ? ps.every(function (m) { return shapeOf(m) === "text"; }) : state.tool === "text";
-    if (n) { if (shapeOf(n) === "text") state.textStyle = textLookOf(n); else state.style = lookOf(n); }
+    // (in Simple the next one takes only what Simple has a key for; and the note picked while Simple was switched on or
+    // off does not pass its look on to the settings switched to, until it, or what is picked, changes)
+    if (!n) lookHeld = "";
+    else if (lookHeld !== pickedSig(n)) {
+      lookHeld = "";
+      if (shapeOf(n) === "text") state.textStyle = simpleOn() ? simpleTake("text", textLookOf(n), nextTextLook()) : textLookOf(n); else state.style = simpleOn() ? simpleTake("note", lookOf(n), nextLook()) : lookOf(n);
+    }
     var look = asText ? (n ? textLookOf(n) : nextTextLook()) : n ? lookOf(n) : nextLook();
     $("noteTextWrap").hidden = !n || many;   // text is per note; everything else below applies to all selected
     if (n && !many && document.activeElement !== $("noteText")) $("noteText").value = n.text;
@@ -10227,7 +10236,54 @@ body.side-right.rulers .sidecard { left: 32px; }
   // was set to, and comes back as it was when Simple is switched off.
   var SIMPLE_INK = { pen: { cols: ["red", "black"], widths: [1, 3] }, shape: { cols: ["red", "black"], widths: [1, 3] }, hi: { cols: ["yellow", "green"], widths: [6, 12] } };
   var SIMPLE_SHAPES = shapeForms();
+  var lookHeld = "";      // (see sync: the look of the note picked when Simple was switched, until it changes)
   function simpleOn() { return !!state.simple; }
+  // Simple and the full panels each have settings of their own (Sami): switching Simple puts one set away and takes the
+  // other out. A set is what the tools draw and write with: the three inks and which is in hand, the next note's and
+  // the next text's look, a dimension's colour and label size, whether sizes show while drawing, whether Measure
+  // only reads (leaving no dimension), and the Eraser. What belongs to the drawing or to both (the scale, the unit, Ortho, Snap,
+  // the lettering of every note, the colours words are marked in) is shared. state.away is the set not in use: the full
+  // panels' while Simple is on, Simple's otherwise (null until Simple has been on).
+  function lookSet() {
+    state.inks[inkKind()] = inkCopy(state.pen);
+    return { ink: inkKind(), inks: { pen: inkCopy(state.inks.pen), hi: inkCopy(state.inks.hi), shape: inkCopy(state.inks.shape) },
+             style: nextLook(), textStyle: state.textStyle ? nextTextLook() : null, dim: { color: state.dim.color, size: state.dim.size },
+             showLen: !!state.showLen, measOnly: !!state.measOnly, eraser: state.eraser, eraserTip: state.eraserTip };
+  }
+  function useLookSet(s) {
+    state.inks = { pen: inkCopy(s.inks.pen), hi: inkCopy(s.inks.hi), shape: inkCopy(s.inks.shape) };
+    state.pen = inkCopy(state.inks[s.ink], s.ink);
+    state.style = s.style; state.textStyle = s.textStyle;
+    state.dim.color = s.dim.color; state.dim.size = s.dim.size;
+    state.showLen = s.showLen; state.measOnly = s.measOnly; state.eraser = s.eraser; state.eraserTip = s.eraserTip;
+  }
+  // Simple's set to begin with: the full panels', without what Simple has no key for (so that nothing out of sight
+  // changes what is drawn), and with Sketching off
+  function simpleFirst(full) {
+    var s = { ink: full.ink, inks: {}, style: simpleTake("note", full.style, cleanLook({})), textStyle: full.textStyle && simpleTake("text", full.textStyle, null),
+              dim: { color: full.dim.color, size: full.dim.size }, showLen: full.showLen, measOnly: false, eraser: full.eraser, eraserTip: full.eraserTip };
+    ["pen", "hi", "shape"].forEach(function (k) {
+      var i = s.inks[k] = inkCopy(full.inks[k]);
+      i.tip = "round"; i.start = i.startSize = i.endSize = ""; i.see = i.sketch = false;
+    });
+    return s;
+  }
+  // in Simple, the look the next note or text takes from the one picked: what Simple has keys for, the rest as it was
+  // (was: null for a text's plain type)
+  var SIMPLE_TAKES = { note: ["color", "size", "shape", "vertical", "outline", "fillc", "italic", "under", "list"], text: ["color", "size", "font", "bold", "italic", "under", "strike", "caps", "align", "list"] };
+  function simpleTake(kind, look, was) {
+    if (!was) { was = typeOf({ font: state.font, bold: !!state.bold, caps: "" }); was.vertical = false; }
+    // (a note's words' colour: a key a phone has no room for)
+    SIMPLE_TAKES[kind].concat(kind === "note" && !PHONE.matches ? ["inkc"] : []).forEach(function (k) { if (look[k] === undefined) delete was[k]; else was[k] = look[k]; });
+    return was;
+  }
+  function pickedSig(n) { return JSON.stringify(shapeOf(n) === "text" ? textLookOf(n) : lookOf(n)); }
+  function swapLookSet() {
+    var was = lookSet(), next = state.away || simpleFirst(was), n = selected();
+    state.away = was;
+    useLookSet(next);
+    lookHeld = n ? pickedSig(n) : "";
+  }
   function simpleRow(row, label, els) {
     row.setAttribute("aria-label", label);
     row.innerHTML = "";
@@ -10264,6 +10320,13 @@ body.side-right.rulers .sidecard { left: 32px; }
         '<button type="button" class="tri" id="' + id + 'Menu" aria-haspopup="true" aria-expanded="false" aria-label="' + menu + '" title="' + menu + '"></button>';
       return sp;
     };
+    // a key that only opens a menu, made afresh each time
+    var menuKey = function (id, label, open) {
+      var b = kitKey(label, "", { title: label }); b.id = id; b.className = "key opens";
+      b.setAttribute("aria-haspopup", "true"); b.setAttribute("aria-expanded", "false");
+      b.addEventListener("click", function () { if (kitFlyNow && kitFlyNow.opener === b) kitFlyClose(true); else open(b); });
+      return b;
+    };
     simpleEls = {
       move: slot("simpleMove", "Move", "Select area or stamps"),
       forms: div("simpleForms"),
@@ -10273,6 +10336,14 @@ body.side-right.rulers .sidecard { left: 32px; }
       erase: slot("simpleErase", "Eraser", "Size and shape"),
       col: div("simpleCol"), width: div("simpleWidth"), size: div("simpleSize"), line: div("simpleLine"), shape: div("simpleShape"),
       fill: slot("simpleFill", "Fill", "Fill colour"),
+      font: menuKey("simpleFont", "Typeface", simpleFontOpen), words: menuKey("simpleType", "Text options", simpleTypeOpen),
+      ink: div("simpleInk"), list: slot("simpleList", "List", "Which list"),
+      inkFill: slot("simpleInkFill", "Fill", "Fill and its colour"),
+      dimSize: div("simpleDimSize"), unit: div("simpleUnit"),
+      len: simpleKey("Length", $("showLen").innerHTML, false, function () {
+        state.showLen = !state.showLen; sync();
+        status(state.showLen ? "A straight line now shows its length while you draw it, and a shape its width and height." : "Lines and shapes no longer show their sizes while you draw them.");
+      }),
       del: kitCmd("Delete", kitSvg('<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>'), { onClick: function () { $("del").click(); } })
     };
     simpleEls.del.id = "simpleDel";
@@ -10301,37 +10372,31 @@ body.side-right.rulers .sidecard { left: 32px; }
     // the tools: the Pen's key holds Freehand, Polyline or Curve, Shapes' any of the Shapes tool's shapes, each chosen in
     // its corner menu
     var penForm = kind === "pen" && PEN_FORMS.indexOf(p.form) >= 0 ? p.form : PEN_FORMS.indexOf(state.simplePen) >= 0 ? state.simplePen : "free";
+    // (freehand with Sketching on is a choice of its own in the Pen's menu, so that the key says when lines are evened out)
+    if (penForm === "free" && (kind === "pen" ? p : state.inks.pen).sketch) penForm = "sketch";
     var shapeForm = kind === "shape" && SIMPLE_SHAPES.indexOf(p.form) >= 0 ? p.form : SIMPLE_SHAPES.indexOf(state.simpleShape) >= 0 ? state.simpleShape : "rect";
     var HI_SVG = '<path d="M5 16C8 7 12 6 15 11S22 18 27 8" stroke-width="5" stroke-opacity=".45"/>';
     simplePlace($("simpleRow1"), [e.forms, e.note]);
     $("simpleRow1").setAttribute("aria-label", "Tools");
     // (the Highlighter's key holds the freehand one, or words of the PDF highlighted, underlined or struck through)
     var hiForm = state.words.on ? "w:" + state.words.on : "hi";
-    kitRow(e.forms, { sig: "s|" + penForm + "|" + hiForm + "|" + shapeForm, kind: "key", fixed: [], slots: [penForm, hiForm, shapeForm], slotAt: [0, 1, null], slotOptions: [PEN_FORMS, ["hi"].concat(WORD_FORMS), SIMPLE_SHAPES],
-      value: !drawing ? "" : kind === "hi" ? hiForm : p.form,
-      others: ["Freehand, polyline or curve", "Freehand, or highlight, underline or strike through the PDF's words", "Every shape: rectangle, circle, polygon, star and more"], flyLabel: "What draws",
+    kitRow(e.forms, { sig: "s|" + penForm + "|" + hiForm + "|" + shapeForm, kind: "key", fixed: [], slots: [penForm, hiForm, shapeForm], slotAt: [0, 1, null], slotOptions: [["free", "sketch", "poly", "curve"], ["hi"].concat(WORD_FORMS), SIMPLE_SHAPES],
+      value: !drawing ? "" : kind === "hi" ? hiForm : kind === "pen" ? penForm : p.form,
+      more: function (k) { return k === 0 ? simpleSketchMore() : null; },
+      others: ["Freehand, sketching, polyline or curve", "Freehand, or highlight, underline or strike through the PDF's words", "Every shape: rectangle, circle, polygon, star and more"], flyLabel: "What draws",
       item: function (v) {
         if (v === "hi") return { name: "Highlighter", title: "Highlighter (H): freehand", svg: kitSvg(HI_SVG, true) + '<span class="lw">Freehand</span>' };
         if (v.slice(0, 2) === "w:") return wordItem(v);
+        if (v === "sketch") return { name: "Sketching", title: "Sketching · freehand, each line evened out into a smooth curve as you let go", svg: $("penSketch").innerHTML };
         return { name: FORMS[v].name, title: (SIMPLE_SHAPES.indexOf(v) >= 0 ? "Shapes (S) · " : "Pen (D) · ") + (COARSE && FORMS[v].touch || FORMS[v].title), svg: kitSvg(FORMS[v].svg, true) };
       },
       pick: function (v) {
         if (v.slice(0, 2) === "w:") { setWords(v.slice(2)); return; }
         if (v === "hi") state.words.on = "";
-        var ink = v === "hi" ? "hi" : SIMPLE_SHAPES.indexOf(v) >= 0 ? "shape" : "pen", f = v === "hi" ? "free" : v;
-        if (ink === "pen") state.simplePen = f;
-        if (ink === "shape") state.simpleShape = f;
-        // (Shapes comes on already holding the shape picked, so that what it says names it)
-        if (ink === "shape" && inkKind() !== "shape") {
-          var sh = state.inks.shape, sg = shapeGroup(f);
-          sh.form = f; if (sg >= 0 && Array.isArray(sh.forms)) sh.forms[sg] = f;
-        }
-        if (state.tool !== "draw") setTool("draw");
-        if (inkKind() !== ink) setInk(ink);
-        if (state.pen.form !== f) setForm(f); else sync();
-        render();
+        var ink = v === "hi" ? "hi" : SIMPLE_SHAPES.indexOf(v) >= 0 ? "shape" : "pen";
+        simpleInk(ink, v === "hi" || v === "sketch" ? "free" : v, function (q) { if (v === "sketch" || v === "free") q.sketch = v === "sketch"; });
       },
-      fill: function (k, v) { if (k === 1) state.words.on = v === "hi" ? "" : v.slice(2); else if (k) state.simpleShape = v; else state.simplePen = v; } });
+      fill: function (k, v) { if (k === 1) state.words.on = v === "hi" ? "" : v.slice(2); else if (k) state.simpleShape = v; else state.simplePen = v === "sketch" ? "free" : v; } });
     simplePlace($("simpleRow2"), [e.text, e.meas, e.erase, e.move]);
     $("simpleRow2").setAttribute("aria-label", "More tools");
     e.note.setAttribute("aria-pressed", String(t === "note"));
@@ -10340,12 +10405,12 @@ body.side-right.rulers .sidecard { left: 32px; }
     simpleMoveKey(t === "move");
     simpleEraseKey(t === "erase");
     // what the tool in hand takes
-    var r3 = $("simpleRow3");
+    var r3 = $("simpleRow3"), two = false;
     var dHome = $("simplePanel").querySelector(".tbar");
     if (drawing && wm) {
       kitOne(e.col, { sig: "w|" + wm, kind: "colour", fixed: [], options: Object.keys(COLORS), value: state.words.col[wm], flyLabel: "Colour", own: true,
         pick: function (c) { state.words.col[wordsOn() || "hl"] = c; sync(); } });
-      simplePlace(r3, [e.col, e.words || (e.words = wordKeys("simpleWords"))]); wordKeys("simpleWords");
+      simplePlace(r3, [e.col, e.marks || (e.marks = wordKeys("simpleWords"))]); wordKeys("simpleWords");
       r3.setAttribute("aria-label", "Colour, and what is done to the words"); r3.hidden = false;
     } else if (drawing) {
       kitOne(e.col, { sig: "d|" + kind, kind: "colour", fixed: [], options: Object.keys(COLORS), value: p.color, flyLabel: "Colour", own: true,
@@ -10361,7 +10426,9 @@ body.side-right.rulers .sidecard { left: 32px; }
       kitOne(e.line, { sig: "d", kind: "key", fixed: [], options: LINE_FIXED.concat(LINE_SLOT), value: dashOk(p.dash || ""), flyLabel: "Line", item: lineItem,
         pick: function (d) { state.pen.dash = d; sync(); } });
       var ab = simpleArrowSlot();
-      simplePlace(r3, [e.col, e.width, e.line, ab].concat(PHONE.matches ? [e.styles] : []));
+      // (Shapes, all closed, take no arrowhead: their Fill is there instead)
+      if (kind === "shape") kitSwitch(e.inkFill.firstChild, simpleFillCfg());
+      simplePlace(r3, [e.col, e.width, e.line, kind === "shape" ? e.inkFill : ab].concat(PHONE.matches ? [e.styles] : []));
       // the arrowhead at the end: a switch, its menu every look (off: none)
       var closed = !!FORMS[p.form].closed, on = closed ? "" : headOk(p.end), face = on || headOk(p.endLook) || "arrow";
       kitSwitch($("simpleArrow"), { on: !!on, value: face, options: HEAD_KEYS, flyLabel: "Arrowhead",
@@ -10370,7 +10437,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         toggle: function () { state.pen.end = headOk(state.pen.end) ? "" : headOk(state.pen.endLook) || "arrow"; sync(); },
         pick: function (v) { state.pen.end = state.pen.endLook = v; sync(); }, flip: on ? "" : face });
       $("simpleArrow").disabled = $("simpleArrowMenu").disabled = closed;
-      r3.setAttribute("aria-label", "Colour, width, line and arrow");
+      r3.setAttribute("aria-label", "Colour, width, line and " + (kind === "shape" ? "fill" : "arrow"));
       r3.hidden = false;
     } else if (texting) {
       var look = sel || (tk === "text" ? nextTextLook() : nextLook());
@@ -10391,22 +10458,138 @@ body.side-right.rulers .sidecard { left: 32px; }
         kitSwitch(e.fill.firstChild, noteFillCfg(look));
         noteKeys = [e.shape, e.fill];
       }
+      // the typeface, and the rest of what the words take; a note's words' colour and its list (not on a phone, whose
+      // row of eight is full)
+      var face = tk === "text" ? look.font : state.font;
+      simpleFace(e.font, fontSvg(face), "Typeface · " + fontName(face) + (tk === "note" ? " · every note" : ""));
+      simpleFace(e.words, $("txtB").innerHTML, tk === "text" ? "Text options · bold, italic, underline, align, case and lists" : "Text options · italic, underline, bold and case");
+      noteKeys.push(e.font, e.words);
+      if (tk === "note" && !PHONE.matches) {
+        kitOne(e.ink, { sig: "i", kind: "colour", fixed: [], options: Object.keys(COLORS), value: noteWordsKey(look), flyLabel: "Words colour", own: true,
+          item: function (v) { var d = colorDef(v, "black"); return { name: "Words · " + kitColourName(v), title: "Words colour · " + kitColourName(v), fill: d.fill }; }, pick: setNoteWords });
+        var nl = noteList(look) || "", nlf = nl || noteListLast();
+        kitSwitch(e.list.firstChild, { on: !!nl, value: nlf, options: NOTE_LISTS, flyLabel: "List", title: "List · " + (nl ? LIST_ITEMS[nl].name : "off · a click sets " + LIST_ITEMS[nlf].name.toLowerCase()),
+          item: function (v) { return LIST_ITEMS[v]; }, toggle: function () { setNoteList(nl ? "" : nlf); }, pick: setNoteList });
+        noteKeys.push(e.ink, e.list);
+      }
       var del = many ? "Delete " + state.picks.length : "Delete";
       e.del.setAttribute("aria-label", del); e.del.title = sel ? del : "Delete · pick a " + tk + " first";
       e.del.disabled = !sel;
       // (Delete in the title bar; on a phone, where there is none, at the row's end)
-      simplePlace(r3, [e.col, e.size].concat(noteKeys, PHONE.matches ? [e.del, e.styles] : []));
+      // (a note's on a computer: two rows of four, the second what its words take; on a phone one row of eight)
+      two = tk === "note" && !PHONE.matches;
+      simplePlace(r3, [e.col, e.size].concat(two ? noteKeys.slice(0, 2) : noteKeys, PHONE.matches ? [e.del, e.styles] : []));
+      if (two) simplePlace($("simpleRow4"), noteKeys.slice(2));
       if (!PHONE.matches && e.del.parentNode !== dHome) dHome.insertBefore(e.del, e.styles.parentNode === dHome ? e.styles : null);
-      r3.setAttribute("aria-label", tk === "note" ? "Colour, size, shape and fill" : "Colour and size");
+      r3.setAttribute("aria-label", tk === "note" ? "Colour, size, shape, fill, and what the words take" : "Colour, size, typeface and text options");
+      r3.hidden = false;
+    } else if (t === "measure") {
+      // the dimensions: their colour, the size of their labels and the unit; and whether lines show their length as they
+      // are drawn
+      kitOne(e.col, { sig: "m", kind: "colour", fixed: [], options: Object.keys(COLORS), value: state.dim.color, flyLabel: "Colour", own: true,
+        pick: function (c) { state.dim.color = c; sync(); render(); } });
+      var lsz = LABEL_SIZES.reduce(function (b, a) { return Math.abs(a[0] - state.dim.size) < Math.abs(b[0] - state.dim.size) ? a : b; })[0];
+      kitOne(e.dimSize, { sig: "m", kind: "key", fixed: [], options: LABEL_SIZES.map(function (a) { return a[0]; }), value: lsz, flyLabel: "Label size",
+        item: function (v) { var a = LABEL_SIZES.filter(function (b) { return b[0] === v; })[0]; return { name: a[1], title: "Label size · " + a[1], svg: kitSizeSvg(a[2]) }; },
+        pick: function (v) { state.dim.size = +v; sync(); render(); } });
+      kitOne(e.unit, { sig: "m", kind: "key", fixed: [], options: ["mm", "cm", "m", "ft"], value: state.unit, flyLabel: "Unit",
+        item: function (v) { return { name: UNIT_NAMES[v][0], title: "Dimension unit · " + UNIT_NAMES[v][1], svg: UNIT_NAMES[v][0] }; },
+        pick: function (v) { state.unit = v; sync(); render(); } });
+      e.len.setAttribute("aria-pressed", String(!!state.showLen));
+      e.len.title = "Length · " + (state.showLen ? "on" : "off") + ": a line shows its length while you draw it, a shape its sizes";
+      simplePlace(r3, [e.col, e.dimSize, e.unit, e.len].concat(PHONE.matches ? [e.styles] : []));
+      r3.setAttribute("aria-label", "Colour, label size, unit and length");
       r3.hidden = false;
     } else {
       simplePlace(r3, []);
       r3.hidden = true;
     }
+    if (!two) simplePlace($("simpleRow4"), []);
+    $("simpleRow4").hidden = !two;
     e.del.hidden = !texting;
     // (Styles: the last key of the title bar; on a phone, where there is none, the last of the row)
     if (!PHONE.matches && e.styles.parentNode !== dHome) dHome.appendChild(e.styles);
-    e.styles.hidden = !(drawing || texting) || !!wordsOn();
+    e.styles.hidden = !(drawing || texting || t === "measure") || !!wordsOn();
+  }
+  // how much Sketching evens a line out, under the Pen's forms in its menu: picking one takes up the Pen, freehand, with
+  // Sketching on
+  function simpleSketchMore() {
+    var q = inkKind() === "pen" ? state.pen : state.inks.pen;
+    return { label: "Sketching amount", options: SKETCH_KS, marked: q.sketch && q.form === "free" ? q.sketchK : null, item: sketchItem,
+      pick: function (v) { simpleInk("pen", "free", function (p) { p.sketch = true; p.sketchK = +v; }); } };
+  }
+  // one of Simple's drawing tools taken up, with its form (and what else is set on it: fn)
+  function simpleInk(ink, f, fn) {
+    if (ink === "pen") state.simplePen = f;
+    if (ink === "shape") state.simpleShape = f;
+    // (Shapes comes on already holding the shape picked, so that what it says names it)
+    if (ink === "shape" && inkKind() !== "shape") {
+      var sh = state.inks.shape, sg = shapeGroup(f);
+      sh.form = f; if (sg >= 0 && Array.isArray(sh.forms)) sh.forms[sg] = f;
+    }
+    if (state.tool !== "draw") setTool("draw");
+    if (inkKind() !== ink) setInk(ink);
+    if (fn) fn(state.pen);
+    if (state.pen.form !== f) setForm(f); else sync();
+    render();
+  }
+  function simpleFace(b, svg, title) { if (b._face !== svg) { b.innerHTML = svg; b._face = svg; } b.title = title; }
+  // Simple's typeface key, for a text or the notes: every face by its name, written in itself
+  function simpleFontOpen(b) {
+    var text = state.tool === "text", now = text ? typeNow().font : state.font, box = document.createElement("div");
+    box.className = "ftail faces";
+    fontKeys().forEach(function (f) {
+      var k = document.createElement("button");
+      k.type = "button"; k.className = "lrow"; k.textContent = fontName(f); k.style.fontFamily = FONTS[f].family;
+      k.setAttribute("data-v", f); k.setAttribute("aria-pressed", String(f === now));
+      k.addEventListener("click", function () {
+        kitFlyClose(true);
+        if (text) { setType(function (m) { m.font = f; }); backToText(); } else setFont(f);
+      });
+      box.appendChild(k);
+    });
+    kitFlyOpen(b.parentNode, b, { label: text ? "Typeface" : "Typeface of every note", options: [], list: 1, tail: box });
+  }
+  // Simple's text options: what the words of a text, or of a note, take besides the typeface, in rows of four. The menu
+  // stays open, as more than one is often wanted (bold and underlined)
+  function simpleTypeOpen(b) {
+    var text = state.tool === "text", n = selected(), look = text ? typeNow() : n ? lookOf(n) : nextLook();
+    var again = function (fn) { return function (v) { fn(v); if (b.isConnected) simpleTypeOpen(b); }; };
+    var pic = function (id) { return $(id).innerHTML; };
+    var ST = { bold: ["Bold", "txtB"], italic: ["Italic", "txtI"], under: ["Underline", "txtU"], strike: ["Strikethrough", "txtS"], nums: ["Numbers", "noteNums"] };
+    var every = function (v) { return !text && (v === "bold" || v === "nums"); };
+    var on = (text ? ["bold", "italic", "under", "strike"] : ["italic", "under", "bold", "nums"]).filter(function (v) { return v === "nums" ? state.noteNums : every(v) ? state.bold : look[v]; });
+    var cv = (text ? look.caps : state.caps) || "", groups = [
+      { label: "Style", options: text ? ["bold", "italic", "under", "strike"] : ["italic", "under", "bold", "nums"], marked: on,
+        item: function (v) { return { name: ST[v][0], title: v === "nums" ? "Numbers · each note shows its number in the Notes list" : ST[v][0] + (every(v) ? " · every note" : ""), svg: pic(ST[v][1]) }; },
+        pick: again(function (v) { if (every(v)) $(v === "bold" ? "boldBtn" : "noteNums").click(); else if (text) toggleType(v); else toggleNoteStyle(v); }) }];
+    if (text) groups.push({ label: "Align", options: ALIGNS, marked: look.align,
+      item: function (v) { var a = ALIGN_ITEMS[v]; return { name: a.name, title: a.title || a.name, svg: kitSvg('<path d="' + a.svg + '"/>') }; },
+      pick: again(function (v) { setType(function (m) { m.align = v; }); }) });
+    groups.push({ label: text ? "Case" : "Case of every note", options: ["", "upper", "lower", "title"], marked: cv,
+      item: function (v) { var a = v ? CASE_ITEMS[v] : { name: "As typed", txt: "Aa" }; return { name: a.name, title: a.name, svg: v === "title" ? "Ab" : a.txt }; },
+      pick: again(function (v) { if (text) textPick("caps", v, !v); else { state.caps = v; sync(); render(); } }) });
+    // (a click on the list in use takes it off; a note's, on a computer, has a key of its own)
+    var lists = text ? ["bullet", "number", "dash", "letter"] : NOTE_LISTS, lv = text ? look.list || "" : noteList(look) || "";
+    if (text || PHONE.matches) groups.push({ label: "List", options: lists, marked: lv,
+      item: function (v) { return { name: LIST_ITEMS[v].name, title: LIST_ITEMS[v].name + (v === lv ? " · a click takes it off" : ""), svg: LIST_ITEMS[v].svg }; },
+      pick: again(function (v) { var w = v === lv ? "" : v; if (text) textPick("list", w, !w); else setNoteList(w); }) });
+    kitFlyOpen(b.parentNode, b, { label: "Text options", kind: "key", options: [], more: groups });
+  }
+  // Shapes' Fill in Simple: a switch, its menu the four fills and, under them, the fill's colour (the line's, or its own)
+  function simpleFillCfg() {
+    var p = state.pen, fl = fillOk(p.fill), face = fl || p.fillLook, lc = colorDef(p.color, "red").fill;
+    return { on: !!fl, value: face, options: FILL_LOOKS, flyLabel: "Fill",
+      title: "Fill · " + (fl ? FILLS[fl].name : "off: a click fills with " + FILLS[face].name.toLowerCase()),
+      item: function (v) { return { name: FILLS[v].name, title: FILLS[v].name, svg: kitSvg(fillSvg(v, p.form), true) }; },
+      toggle: function () { state.pen.fill = fillOk(state.pen.fill) ? "" : state.pen.fillLook; sync(); },
+      pick: function (v) { state.pen.fill = state.pen.fillLook = v; sync(); },
+      more: { label: "Fill colour", options: [""].concat(Object.keys(COLORS)), marked: p.fillc || "",
+        item: function (v) {
+          var nm = v ? kitColourName(v) : "As the line";
+          return { name: nm, title: "Fill colour · " + nm, svg: kitSvg(outlineWith(p.form, v ? 'fill="' + colorDef(v, "white").fill + '" stroke="' + lc + '"' : 'fill="' + lc + '" fill-opacity=".5" stroke="' + lc + '"'), true) };
+        },
+        pick: function (v) { state.pen.fillc = v || ""; if (v && !fillOk(state.pen.fill)) state.pen.fill = state.pen.fillLook = "solid"; sync(); } } };
   }
   // Simple's Measure key: a click takes up Measure (a dimension); its corner menu, Dimension or Angle, the scale: four
   // common ones, then the scale typed, Calibrate, and where its paper size comes from (or an image's resolution)
@@ -10532,6 +10715,8 @@ body.side-right.rulers .sidecard { left: 32px; }
     simpleAll();
   }
   $("simpleBtn").addEventListener("click", function () {
+    takeEnd(); kitFlyClose(false); penLook = null;      // (what is being clicked out is finished with the settings it was begun in)
+    swapLookSet();
     state.simple = !state.simple;
     if (simpleOn()) {
       // the tools Simple has no key of its own for go to the ones that hold them
@@ -10539,7 +10724,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       setTool(state.tool);
     } else setTool(state.tool);
     sync(); render(); saveSettings();
-    status(state.simple ? "Simple: every tool and its few settings in one card. Switch Simple off for every tool and setting." : "Every tool and setting.");
+    status(state.simple ? "Simple: every tool in one card, with settings of its own. Switch Simple off for every tool and setting." : "Every tool and setting, as you left them.");
   });
   function toInk(kind) { var was = !!taking; setTool("draw"); setInk(kind, was); }
   $("toolDraw").addEventListener("click", function () { if (simpleOn()) { setTool("draw"); return; } toInk("pen"); });
@@ -20837,17 +21022,17 @@ body.side-right.rulers .sidecard { left: 32px; }
     return o;
   }
   function saveSettings() {
-    var inks = { pen: state.inks.pen, hi: state.inks.hi, shape: state.inks.shape };
-    inks[inkKind()] = inkCopy(state.pen);
+    // (the full panels' set is kept where the settings always were, Simple's beside it)
+    var now = lookSet(), full = state.simple && state.away ? state.away : now, simp = state.simple ? now : state.away || null;
     // the take-off groups: those not deleted
     var groups = liveGroups().map(function (g) { var o = { id: g.id, name: g.name, kind: g.kind, color: g.color }; if (g.kind === "count") { o.mark = g.mark || "circle"; if (g.pre) o.pre = g.pre; } else if (g.h > 0) o.h = g.h; if (cleanVals(g.vals)) o.vals = cleanVals(g.vals); return o; });
-    var text = JSON.stringify({ v: 7, ink: inkKind(), inks: inks, eraser: state.eraser,
+    var text = JSON.stringify({ v: 7, ink: full.ink, inks: full.inks, simpleSet: simp, eraser: full.eraser,
                                 title: state.title, office: { initials: state.office.initials, name: state.office.name, me: state.office.me || "" }, ownStamps: state.ownStamps,
-                                style: withUi(state.style, state.noteUi), textStyle: withUi(state.textStyle, state.textUi), font: state.font, bold: !!state.bold, italic: !!state.italic, caps: state.caps, noteNums: !!state.noteNums, dim: state.dim, words: { col: state.words.col, slots: state.words.slots }, unit: state.unit, showLen: !!state.showLen, ortho: !!state.ortho, snap: state.snap !== false, rulers: !!state.rulers, side: state.side === "right" ? "right" : "left",
-                                ratio: state.ratio, eraserTip: state.eraserTip, wheelErase: !!state.wheelErase, own: state.ownColor || "", strip: state.stripW || 0, stripFolded: !!state.stripFolded,
+                                style: withUi(full.style, state.noteUi), textStyle: withUi(full.textStyle, state.textUi), font: state.font, bold: !!state.bold, italic: !!state.italic, caps: state.caps, noteNums: !!state.noteNums, dim: { color: full.dim.color, size: full.dim.size, slots: state.dim.slots }, words: { col: state.words.col, slots: state.words.slots }, unit: state.unit, showLen: full.showLen, ortho: !!state.ortho, snap: state.snap !== false, rulers: !!state.rulers, side: state.side === "right" ? "right" : "left",
+                                ratio: state.ratio, eraserTip: full.eraserTip, wheelErase: !!state.wheelErase, own: state.ownColor || "", strip: state.stripW || 0, stripFolded: !!state.stripFolded,
                                 pagesAt: pagesAt(), stripH: state.stripH || 0,
                                 measMode: state.measMode, groups: groups, groupSeq: state.groupSeq, tcols: tcols(), tcolSeq: state.tcolSeq, takeSel: state.takeSel, takeLab: state.takeLab, takeSlots: state.takeSlots,
-                                measFold: !!state.measFold, measOnly: !!state.measOnly, totScope: state.totScope === "doc" ? "doc" : "page", stampSlots: state.stampSlots, lineSlots: state.lineSlots, lineWSlots: state.lineWSlots, csv: state.csv || "", simple: !!state.simple, simplePen: state.simplePen || "free", simpleShape: state.simpleShape || "rect", simpleUi: state.simpleUi || null, simpleLines: state.simpleLines });
+                                measFold: !!state.measFold, measOnly: full.measOnly, totScope: state.totScope === "doc" ? "doc" : "page", stampSlots: state.stampSlots, lineSlots: state.lineSlots, lineWSlots: state.lineWSlots, csv: state.csv || "", simple: !!state.simple, simplePen: state.simplePen || "free", simpleShape: state.simpleShape || "rect", simpleUi: state.simpleUi || null, simpleLines: state.simpleLines });
     if (text === savedSettings) return;
     try { localStorage.setItem(SETTINGS_KEY, text); savedSettings = text; } catch (err) { /* not kept: fine */ }
   }
@@ -21008,6 +21193,18 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (d.csv === "en" || d.csv === "eu") state.csv = d.csv;
     // the mode is kept, but without Pro the take-off modes go back to Dimension
     state.measMode = ["dim", "area", "len", "count", "ang"].indexOf(d.measMode) >= 0 && (plainMode(d.measMode) || proOk()) ? d.measMode : "dim";
+    // Simple's own settings, beside the full panels' read above (kept before Simple had its own: none, and Simple
+    // starts from those)
+    var z = d.simpleSet, zs = null;
+    if (z && typeof z === "object" && z.inks && typeof z.inks === "object") {
+      var zd = z.dim && typeof z.dim === "object" ? z.dim : {}, zt = z.textStyle && typeof z.textStyle === "object" ? typeOf(z.textStyle) : null;
+      if (zt) { zt.vertical = z.textStyle.vertical === true; zt.color = validColor(z.textStyle.color, "red"); zt.size = num(z.textStyle.size, TEXT_SIZE[0], TEXT_SIZE[1], 1); }
+      zs = { ink: z.ink === "hi" || z.ink === "shape" ? z.ink : "pen", inks: { pen: ink(z.inks.pen, "pen"), hi: ink(z.inks.hi, "hi"), shape: ink(z.inks.shape, "shape") },
+             style: styleClean("note", z.style || {}), textStyle: zt, dim: { color: validColor(zd.color, "red"), size: num(zd.size, 0.25, 4, 1) },
+             showLen: z.showLen !== false, measOnly: false, eraser: num(z.eraser, 3, 100, state.eraser), eraserTip: ERASER_TIPS.indexOf(z.eraserTip) >= 0 ? z.eraserTip : "round" };
+    }
+    state.away = zs;
+    if (state.simple) swapLookSet();
   }
 
   // ---------- opened from the system ----------
