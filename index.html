@@ -2305,16 +2305,31 @@ body.side-right.rulers .sidecard { left: 32px; }
   var CENTRE_FORMS = { circleC: true, ellipseC: true, circle2: true };
   function shapeForms() { return SHAPE_FIXED.concat.apply(SHAPE_FIXED, SHAPE_GROUPS); }
   function shapeGroup(f) { for (var g = 0; g < SHAPE_GROUPS.length; g++) if (SHAPE_GROUPS[g].indexOf(f) >= 0) return g; return -1; }
-  // A shape's fill (s.fill): none, see-through, solid, hatched or cross-hatched; in the line's colour, or in one of its own (s.fillc: a white
+  // A shape's fill (s.fill): none, see-through, solid or one of the hatches; in the line's colour, or in one of its own (s.fillc: a white
   // fill, before, was s.fill "white"). Only a closed shape is filled, drawn with Shapes (or, before, the Highlighter).
   var FILLS = {
     "":    { name: "No fill", svg: '<rect x="5" y="5" width="22" height="14"/><path d="M8 17 24 7" stroke-width="1.5"/>' },
     tint:  { name: "See-through fill", svg: '<rect x="5" y="5" width="22" height="14" fill="currentColor" fill-opacity=".3"/>' },
     solid: { name: "Solid fill", svg: '<rect x="5" y="5" width="22" height="14" fill="currentColor"/>' },
     hatch: { name: "Hatched fill", svg: '<rect x="5" y="5" width="22" height="14"/><path d="M5 11 11 5M5 17 17 5M9 19 23 5M15 19 27 7M21 19 27 13" stroke-width="1.4"/>' },
-    cross: { name: "Cross-hatched fill", svg: '<rect x="5" y="5" width="22" height="14"/><path d="M5 11 11 5M5 17 17 5M9 19 23 5M15 19 27 7M21 19 27 13M5 13 11 19M5 7 17 19M9 5 23 19M15 5 27 17M21 5 27 11" stroke-width="1.2"/>' }
+    cross: { name: "Cross-hatched fill", svg: '<rect x="5" y="5" width="22" height="14"/><path d="M5 11 11 5M5 17 17 5M9 19 23 5M15 19 27 7M21 19 27 13M5 13 11 19M5 7 17 19M9 5 23 19M15 5 27 17M21 5 27 11" stroke-width="1.2"/>' },
+    // (the rest: their key faces are drawn by hatchPaths, as the page's are)
+    back:  { name: "Hatched fill, leaning left" },
+    horiz: { name: "Horizontal hatch" },
+    vert:  { name: "Vertical hatch" },
+    grid:  { name: "Square grid hatch" },
+    dots:  { name: "Dotted hatch" },
+    steel: { name: "Steel hatch" },
+    brick: { name: "Brick hatch" },
+    herring: { name: "Herringbone hatch" },
+    concrete: { name: "Concrete hatch" },
+    insul: { name: "Insulation hatch" },
+    earth: { name: "Earth hatch" },
+    wood:  { name: "Wood hatch" }
   };
-  var FILL_KEYS = ["", "tint", "solid", "hatch", "cross"], FILL_TINT = 0.25, FILL_LOOKS = ["tint", "solid", "hatch", "cross"];
+  // (sixteen looks, so the menu's rows of four, and a phone's of eight, are full)
+  var FILL_TINT = 0.25, FILL_LOOKS = ["tint", "solid", "hatch", "cross", "back", "horiz", "vert", "grid", "dots", "steel", "brick", "herring", "concrete", "insul", "earth", "wood"], FILL_KEYS = [""].concat(FILL_LOOKS);
+  function isHatch(v) { return !!v && v !== "tint" && v !== "solid" && v !== "white" && own(FILLS, v); }
   function fillOk(v) { return v && own(FILLS, v) ? v : ""; }
   // The Fill and Fill colour keys draw the shape in hand (a closed one; a rectangle for any other): its outline alone,
   // from the shape's own key face, then filled as each look fills it. The hatching is cut to the outline (a clip of
@@ -2326,13 +2341,25 @@ body.side-right.rulers .sidecard { left: 32px; }
   function outlineWith(f, attrs) { return formOutline(f).replace(/\s*\/>$/, " " + attrs + "/>"); }
   var FILL_HATCH = { hatch: '<path d="M-3 11 11-3M-3 17 17-3M-3 23 23-3M3 25 29-1M9 25 35-1M15 25 35 5M21 25 35 11" stroke-width="1.4"/>',
                      cross: '<path d="M-3 11 11-3M-3 17 17-3M-3 23 23-3M3 25 29-1M9 25 35-1M15 25 35 5M21 25 35 11M-3 13 9 25M-3 7 15 25M-3 1 21 25M1-1 27 25M7-1 33 25M13-1 35 21M19-1 35 15" stroke-width="1.2"/>' };
+  // on a key: how far apart each hatch's lines are (hatchPaths' g), and how far its pattern is moved across and down
+  // to sit well in the outline
+  var FILL_FACE = { back: [5.5, 0, 0], horiz: [3.5, 0, 1.5], vert: [4.4, 1, 0], grid: [4.67, 2, 0.6], dots: [4.4, 1, 2.2], steel: [4.6, 0, 0], brick: [3.6, 0, 5], herring: [3.9, 1, 1],
+                    concrete: [3.7, 0, 0], insul: [3.9, 2, 5], earth: [3.35, 5, 4.6], wood: [3.5, 0.3, 5] };
+  function fillFace(v) {
+    if (FILL_HATCH[v]) return FILL_HATCH[v];
+    var L = new PdfPath(), D = new PdfPath();
+    var F = FILL_FACE[v];
+    hatchPaths(v, L, D, 2 - F[1], 2 - F[2], 30 - F[1], 22 - F[2], F[0]);
+    var d = function (P) { return P.p.map(function (q) { return q[0] + q.slice(1).map(function (n, i) { return Math.round((n + F[i % 2 + 1]) * 100) / 100; }).join(" "); }).join(""); };
+    return FILL_HATCH[v] = (L.p.length ? '<path d="' + d(L) + '" stroke-width="1.1"/>' : "") + (D.p.length ? '<path d="' + d(D) + '" fill="currentColor" stroke="none"/>' : "");
+  }
   function fillSvg(v, f) {
     f = FORMS[f] && FORMS[f].closed ? f : "rect";
     if (!v) return outlineWith(f, "") + '<path d="M8 17 24 7" stroke-width="1.5"/>';
     if (v === "tint") return outlineWith(f, 'fill="currentColor" fill-opacity=".3"');
     if (v === "solid") return outlineWith(f, 'fill="currentColor"');
     var id = "fillClip-" + f;
-    return '<defs><clipPath id="' + id + '">' + outlineWith(f, 'stroke="none"') + "</clipPath></defs>" + outlineWith(f, "") + '<g clip-path="url(#' + id + ')">' + FILL_HATCH[v] + "</g>";
+    return '<defs><clipPath id="' + id + '">' + outlineWith(f, 'stroke="none"') + "</clipPath></defs>" + outlineWith(f, "") + '<g clip-path="url(#' + id + ')">' + fillFace(v) + "</g>";
   }
   // a closed shape drawn with Shapes takes the ink's fill, and its fill colour when it has one
   function fillFrom(s) {
@@ -4838,7 +4865,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     c.beginPath();
     if (byPoints(s)) tracePath(c, s);
     else shapePath(c, s, pts[0], pts[1]);
-    if (s.fill === "hatch" || s.fill === "cross") { hatchIn(c, s, col); c.restore(); return; }
+    if (isHatch(s.fill)) { hatchIn(c, s, col); c.restore(); return; }
     c.fill();
     c.restore();
   }
@@ -4849,10 +4876,95 @@ body.side-right.rulers .sidecard { left: 32px; }
     var pts = byPoints(s) ? flatten(s) : s.points, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     pts.forEach(function (q) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
     var lw = penPx(s), gap = Math.max(4, lw * 5), k;
-    c.strokeStyle = col; c.lineWidth = Math.max(0.75, lw * 0.5); c.lineCap = "butt"; c.beginPath();
+    c.strokeStyle = col; c.lineWidth = Math.max(0.75, lw * 0.5); c.lineCap = "butt";
+    if (s.fill !== "hatch" && s.fill !== "cross") {
+      var L = newPath(), D = newPath();
+      hatchPaths(s.fill, L, D, x0, y0, x1, y1, gap);
+      c.lineJoin = "round"; c.stroke(L);
+      c.fillStyle = col; c.fill(D);
+      return;
+    }
+    c.beginPath();
     for (k = Math.floor((x0 + y0) / gap) * gap; k <= x1 + y1; k += gap) { c.moveTo(k - y0, y0); c.lineTo(k - y1, y1); }
     if (s.fill === "cross") for (k = Math.floor((x0 - y1) / gap) * gap; k <= x1 - y0; k += gap) { c.moveTo(k + y0, y0); c.lineTo(k + y1, y1); }
     c.stroke();
+  }
+  // The other hatches, over the box x0, y0 to x1, y1: L takes what is stroked, D what is filled (the dots). g is the
+  // distance between two lines of the plain hatch, and every pattern is measured in it. Each is laid out from the page's
+  // corner, not the shape's, so shapes side by side carry one pattern on, and it stays put as a shape is resized.
+  function hatchPaths(v, L, D, x0, y0, x1, y1, g) {
+    var line = function (a, b, c, d) { L.moveTo(a, b); L.lineTo(c, d); };
+    var dot = function (x, y, r) { D.moveTo(x + r, y); D.arc(x, y, r, 0, Math.PI * 2); };
+    var across = function (d) { for (var y = Math.ceil(y0 / d) * d; y <= y1; y += d) line(x0, y, x1, y); };
+    var down = function (d) { for (var x = Math.ceil(x0 / d) * d; x <= x1; x += d) line(x, y0, x, y1); };
+    // every tile w by h that the box touches, and one more round it: f(its corner, its column and row)
+    var tiles = function (w, h, f) {
+      for (var j = Math.floor(y0 / h) - 1; j * h <= y1 + h; j++) for (var i = Math.floor(x0 / w) - 1; i * w <= x1 + w; i++) f(i * w, j * h, i, j);
+    };
+    var odd = function (n) { return n & 1; }, k;
+    if (v === "horiz") across(g);
+    else if (v === "vert") down(g);
+    else if (v === "grid") { across(g); down(g); }
+    else if (v === "back") for (k = Math.floor((x0 - y1) / g) * g; k <= x1 - y0; k += g) line(k + y0, y0, k + y1, y1);
+    else if (v === "steel") {
+      // pairs of lines at 45°
+      for (k = Math.floor((x0 + y0) / (2 * g)) * 2 * g - g; k <= x1 + y1; k += 2 * g) { line(k - y0, y0, k - y1, y1); line(k + 0.6 * g - y0, y0, k + 0.6 * g - y1, y1); }
+    } else if (v === "dots") tiles(g, g * 0.75, function (x, y, i, j) { dot(x + (odd(j) ? g / 2 : 0), y, g * 0.15); });
+    else if (v === "brick") {
+      var bh = 1.3 * g, bw = 3.4 * g;
+      across(bh);
+      tiles(bw, bh, function (x, y, i, j) { var bx = x + (odd(j) ? bw / 2 : 0); line(bx, y, bx, y + bh); });
+    } else if (v === "herring") {
+      // blocks three times as long as wide, turned 45°: two to a tile, each drawn by two of its sides (the others are
+      // its neighbours')
+      var q = Math.SQRT1_2, W = 1.15 * g, N = 3 * W, turned = function (x, y, list) { list.forEach(function (p, n) { L[n ? "lineTo" : "moveTo"](x + (p[0] + p[1]) * q, y + (p[1] - p[0]) * q); }); };
+      tiles(2 * q * W, 2 * q * N, function (x, y) { turned(x, y, [[0, W], [0, 0], [N, 0]]); turned(x, y, [[0, W + N], [0, W], [W, W]]); });
+    } else if (v === "concrete") {
+      // sand and stones: a dot or a small triangle to a tile, put and turned by the tile's own numbers, so always the same
+      var any = function (i, j, n) { var t = Math.sin(i * 127.1 + j * 311.7 + n * 74.7) * 43758.5453; return t - Math.floor(t); };
+      tiles(1.25 * g, 1.25 * g, function (x, y, i, j) {
+        var px = x + (0.15 + any(i, j, 1)) * g, py = y + (0.15 + any(i, j, 2)) * g;
+        if ((i + 2 * j) % 5) { dot(px, py, (0.09 + 0.08 * any(i, j, 3)) * g); return; }
+        var a = any(i, j, 4) * Math.PI * 2, r = 0.5 * g;
+        for (var n = 0; n < 3; n++) L[n ? "lineTo" : "moveTo"](px + r * Math.cos(a + n * 2.1), py + r * Math.sin(a + n * 2.1));
+        L.closePath();
+      });
+    } else if (v === "insul") {
+      // quilt insulation: rows of one line looping up and down
+      var ih = 3.6 * g, iw = 1.8 * g, t = 0.25 * g, b = ih - t;
+      for (var ry = Math.floor(y0 / ih) * ih; ry <= y1; ry += ih) {
+        var ix = Math.floor(x0 / iw) * iw - iw;
+        L.moveTo(ix, ry + t);
+        for (; ix <= x1 + iw; ix += iw) {
+          L.bezierCurveTo(ix + iw * 1.3, ry + t, ix - iw * 0.8, ry + b, ix + iw / 2, ry + b);
+          L.bezierCurveTo(ix + iw * 1.8, ry + b, ix - iw * 0.3, ry + t, ix + iw, ry + t);
+        }
+      }
+    } else if (v === "earth") {
+      // three short lines one way, the next three the other way
+      var e = 2.2 * g;
+      tiles(e, e, function (x, y, i, j) {
+        var up = odd(i + j);
+        for (var n = -1; n <= 1; n++) {
+          var mx = x + e / 2 + n * 0.42 * g, my = y + e / 2 + (up ? n : -n) * 0.42 * g, h = 0.62 * g;
+          if (up) line(mx - h, my + h, mx + h, my - h); else line(mx - h, my - h, mx + h, my + h);
+        }
+      });
+    } else if (v === "wood") {
+      // grain along the board, parting round a knot in each tile
+      var gw = 9 * g, gh = 4 * g;
+      tiles(gw, gh, function (x, y, i, j) {
+        if (odd(j)) x += gw / 2;
+        var mid = y + gh / 2;
+        [[-1.5, -0.2], [-0.5, -0.4], [0.5, 0.4], [1.5, 0.2]].forEach(function (p) {
+          var a = mid + p[0] * g, c = a + p[1] * g;
+          L.moveTo(x, a);
+          L.bezierCurveTo(x + gw * 0.28, a, x + gw * 0.3, c, x + gw / 2, c);
+          L.bezierCurveTo(x + gw * 0.7, c, x + gw * 0.72, a, x + gw, a);
+        });
+        L.moveTo(x + gw / 2 + g, mid); L.ellipse(x + gw / 2, mid, g, 0.35 * g, 0, 0, Math.PI * 2);
+      });
+    }
   }
   // the path of a shape between two points: a rectangle, a rounded one or a pill, a block arrow, a regular polygon, or
   // an ellipse
@@ -8079,7 +8191,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         other: "Other shape", others: SHAPE_OTHERS, flyLabel: "Shape for this slot", item: formItem,
         pick: setForm, fill: function (k, f) { state.pen.forms[k] = f; },
         preview: function (f) { penPreview(f ? { form: f } : null); } });
-      // Fill: a switch, its menu see-through, solid, hatched or cross-hatched (off: none)
+      // Fill: a switch, its menu see-through, solid or a hatch (off: none)
       var fl = fillOk(p.fill), fface = fl || p.fillLook;
       kitSwitch($("penFill"), { on: !!fl, value: fface, options: FILL_LOOKS, flyLabel: "Fill", ids: { tint: "fillTint", solid: "fillSolid", hatch: "fillHatch", cross: "fillCross" },
         title: (fl ? "Fill · " + FILLS[fl].name : "Fill · off: a click fills with " + FILLS[fface].name.toLowerCase()) + " · for closed shapes",
@@ -21896,7 +22008,7 @@ body.side-right.rulers .sidecard { left: 32px; }
                tip: tipOk(o.tip), dash: dashOk(o.dash), end: headOk(o.end) || (arrow ? "arrow" : ""), start: headOk(o.start),
                endLook: headOk(o.endLook) || headOk(o.end) || "arrow", startLook: headOk(o.startLook) || headOk(o.start) || "arrow", endSize: endSize(o),
                startSize: o.startSize != null ? inkStartSize(o) : endSize(o),
-               fillLook: o.fillLook === "hatch" || o.fillLook === "cross" ? o.fillLook : o.fillLook === "solid" || o.fill === "solid" || o.fill === "white" ? "solid" : "tint", see: o.see === true,
+               fillLook: isHatch(o.fillLook) ? o.fillLook : o.fillLook === "solid" || o.fill === "solid" || o.fill === "white" ? "solid" : "tint", see: o.see === true,
                form: gone ? "free" : own(FORMS, o.form) ? o.form : dflt.form, forms: kind === "shape" ? (Array.isArray(o.forms) ? o.forms.slice(0, SHAPE_GROUPS.length) : dflt.forms.slice()) : inkForms(o, dflt),
                lineSlot: LINE_SLOT.indexOf(o.lineSlot) >= 0 ? o.lineSlot : dflt.lineSlot,
                slots: dflt.slots.map(function (c, k) { return validColor(sl[k], c); }), wslots: dflt.wslots.map(function (w, k) { return num(ws[k], PEN_MIN, PEN_MAX, w); }),
