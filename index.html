@@ -176,6 +176,9 @@ html.handoff #opening { display: flex; }
 #empty.compact { gap: 6px; padding: 8px; border-radius: 8px; }
 #empty.compact .ico, #empty.compact .alt { display: none; }
 #empty.compact .big { font-size: 18px; }
+/* a finger has nothing to drag in and no Ctrl key: on a phone or tablet it says what a tap does */
+#empty .tap { display: none; }
+@media (hover: none) and (pointer: coarse) { #empty .drag { display: none; } #empty .tap { display: inline; } }
 #hint { display: none; }   /* what the mouse does now: shown in the Shortcuts list, not over the image */
 /* The side panel: the surround, with every group of settings on a white card under its caption */
 aside {
@@ -296,6 +299,9 @@ aside:has(> .panel:not([hidden])) > .section:not([hidden]) { margin: 12px 12px 0
 /* a colour key's corner triangle: white with a dark edge, to be seen on any colour */
 .panel .pc.opens::after { content: ""; position: absolute; right: 3px; bottom: 4px; border-bottom: 5px solid #ffffff; border-left: 5px solid transparent; pointer-events: none; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)); }
 .panel .pc ~ .tri::after { border-bottom-color: #ffffff; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)); }
+/* the chosen colour's corner triangle stands inside its ring, not across it */
+.panel .pc[aria-pressed="true"].opens::after { right: 6px; bottom: 7px; }
+.panel .pc[aria-pressed="true"] ~ .tri::after { right: calc(var(--gap) + 6px); bottom: calc(var(--gap) + 6px); }
 /* a slot and its corner triangle; the flyout under the row */
 .panel .slot { position: relative; display: block; flex: none; width: var(--key); height: var(--key); }
 /* (24 px each way, the least a target should be: it reaches over the gaps beside and under its key, and is rounded at
@@ -688,7 +694,12 @@ input.entry, .scalebox input {
 #updateBtn .when { color: var(--muted, #6b6b6b); }
 @media (max-width: 760px), (pointer: coarse) and (max-height: 500px) { #updateBtn .when { display: none; } }
 .about .ver { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
-.optwrap { max-width: 520px; display: flex; flex-direction: column; gap: 6px; }
+/* each setting's name in the heavier weight over what it does, its control at the dialog's right edge; Close stays in
+   sight at the foot while the rest scrolls */
+.optwrap { display: flex; flex-direction: column; gap: 4px; }
+.optwrap :is(.optrow > span, .optrow > label, .check), details.optsub summary { font-weight: 600; }
+.optwrap .note { max-width: 620px; margin-bottom: 10px; }
+.setbox > .actions { position: sticky; bottom: -18px; z-index: 1; margin: 0 -18px -18px; padding: 12px 18px; background: var(--card); border-top: 1px solid var(--divider); }
 details.optsub { border-top: 1px solid var(--divider); padding-top: 14px; margin-top: 10px; }
 details.optsub summary { cursor: pointer; text-transform: none; letter-spacing: normal; list-style: none; display: flex; align-items: center; gap: 8px; }
 details.optsub summary::-webkit-details-marker { display: none; }
@@ -846,7 +857,7 @@ kbd { font-family: var(--font-mono); font-size: var(--fs); border: 1px solid var
   background: var(--card); border: 1px solid var(--divider); border-radius: 12px; padding: 18px; width: min(900px, 100%); max-height: 100%;
   display: flex; flex-direction: column; gap: 12px; overflow: auto;
 }
-.modal .box h3 { font-family: var(--font-display); font-weight: 400; font-size: var(--fs); text-transform: none; letter-spacing: normal; margin: 0; }
+.modal .box h3 { font-family: var(--font-display); font-weight: 600; font-size: var(--fs); text-transform: none; letter-spacing: normal; margin: 0; }
 #modalImg { max-width: 100%; height: auto; border: 1px solid var(--divider); border-radius: 8px; }
 #fixList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 #fixList li { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: start; border: 1px solid var(--divider); border-radius: 12px; padding: 10px; }
@@ -1210,7 +1221,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     padding: 8px; background: var(--card); border: 1px solid var(--divider); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
   header.menu-open h1 { display: none; }
   header.menu-open > * { grid-column: 1 / -1; }
-  header.menu-open > :is(button, .btn) { justify-content: flex-start; min-width: 140px; }
+  header.menu-open > :is(button, .btn) { flex-direction: row; justify-content: flex-start; min-width: 140px; }
   /* (Undo and Redo share a line) */
   header.menu-open > #undo { grid-column: 1; min-width: 0; }
   header.menu-open > #redo { grid-column: 2; min-width: 0; }
@@ -1306,7 +1317,7 @@ body.side-right.rulers .sidecard { left: 32px; }
   #stripLogo .logo { display: block; height: 16px; width: auto; aspect-ratio: 5318.7 / 643; }
   #stripLabel { display: none; }
   #pageList button { position: relative; padding: 3px; }
-  #pageList .meta { position: absolute; left: 7px; bottom: 7px; min-height: 0; padding: 0 5px; border-radius: 6px; background: var(--card); box-shadow: 0 0 0 1px var(--divider); font-size: 11px; line-height: 16px; }
+  #pageList .meta { position: absolute; left: 7px; bottom: 7px; gap: 4px; min-height: 0; padding: 0 5px; border-radius: 6px; background: var(--card); box-shadow: 0 0 0 1px var(--divider); font-size: 11px; line-height: 16px; }
   #pageList button[aria-current="page"] .meta { background: var(--chosen); box-shadow: none; }
   .panel .pg.sz { width: var(--key); height: var(--key); }
   .panel .pc.opens::after { content: ""; position: absolute; right: 3px; bottom: 4px; border-bottom: 5px solid #ffffff; border-left: 5px solid transparent; pointer-events: none; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)); }
@@ -1463,9 +1474,9 @@ body.side-right.rulers .sidecard { left: 32px; }
     <div id="opening" role="status" aria-live="polite"><svg viewBox="-1.05 -1.05 2.1 2.1" aria-hidden="true"><path d="M0.226,1.000L-0.193,1.000L-0.096,0.463L0.096,0.463L0.226,1.000M-0.567,0.847L-0.867,0.548L-0.395,0.259L-0.259,0.395L-0.567,0.847M0.571,0.844L0.259,0.395L0.395,0.259L0.867,0.548L0.571,0.844M0.002,0.301C-0.015,0.301 -0.031,0.300 -0.048,0.297C-0.174,0.277 -0.277,0.174 -0.297,0.048C-0.326,-0.140 -0.184,-0.301 0.002,-0.301C0.005,-0.301 0.009,-0.301 0.012,-0.301C0.166,-0.295 0.295,-0.166 0.301,-0.012C0.306,0.162 0.171,0.301 0.002,0.301M1.000,0.197L0.463,0.096L0.463,-0.096L1.000,-0.226L1.000,0.197M-1.000,0.197L-1.000,-0.226L-0.463,-0.096L-0.463,0.096L-1.000,0.197M0.395,-0.259L0.259,-0.395L0.548,-0.867L0.847,-0.567L0.395,-0.259M-0.395,-0.259L-0.844,-0.571L-0.548,-0.867L-0.259,-0.395L-0.395,-0.259M0.096,-0.463L-0.096,-0.463L-0.193,-1.000L0.226,-1.000ZM0.096,-0.463"/></svg><p class="say">Opening your drawing</p><p class="more"></p></div>
     <div id="empty" hidden>
       <svg class="ico" viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6v22"/><path d="M15 19l9 9 9-9"/><path d="M8 32v6a3 3 0 0 0 3 3h26a3 3 0 0 0 3-3v-6"/></svg>
-      <p class="big">Drag and drop a render or PDF here</p>
+      <p class="big"><span class="drag">Drag and drop a render or PDF here</span><span class="tap">Open a render or PDF</span></p>
       <label class="btn" for="file">Open file</label>
-      <p class="note">PNG, JPG, WebP or PDF · or paste an image with <kbd>Ctrl/Cmd+V</kbd></p>
+      <p class="note">PNG, JPG, WebP or PDF<span class="drag"> · or paste an image with <kbd>Ctrl/Cmd+V</kbd></span></p>
       <p class="note alt">Or just start marking up this blank canvas.</p>
     </div>
   </section>
@@ -1631,7 +1642,6 @@ body.side-right.rulers .sidecard { left: 32px; }
       <!-- the totals table picked with Measure on: its settings (Move's, brought here while Measure is on) -->
       <div class="list" id="measTableBox" hidden></div>
       <div class="fold" id="measFold" hidden>
-        <div class="rule"></div>
         <div class="blk" id="takeEdit" hidden>
           <div class="row">
             <button type="button" class="key opens" id="takeColor" aria-haspopup="true" aria-expanded="false" aria-label="Group colour" title="Group colour"></button>
@@ -9489,7 +9499,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     if ((from === "pen" || from === "hi") && (kind === "pen" || kind === "hi")) state.pen.fold = fold;
     sync();
     if (!was) status(kind === "hi" ? "Highlighter on: a wide see-through line. Its switch at the top of the Pen's panel, or H, goes back to the pen."
-         : kind === "shape" ? "Shapes · " + FORMS[state.pen.form].name + ". S again for the next shape." : "Pen.");
+         : kind === "shape" ? "Shapes · " + FORMS[state.pen.form].name + "." + (PHONE.matches ? "" : " S again for the next shape.") : "Pen.");
   }
   // the Draw, Shapes and Highlighter keys: the one whose ink is on, with the tool
   function inkKeys(t) {
@@ -17793,13 +17803,13 @@ body.side-right.rulers .sidecard { left: 32px; }
   // told when it is open, or is not }
   function loadFile(file, handle, how) {
     var fin = function (ok) { if (how && how.loaded) how.loaded(ok); };
+    if (!file || (!isPdf(file) && !/^image\//.test(file.type))) { status("That file is not an image or a PDF. Open a PNG, JPG, WebP or PDF."); return fin(false); }
     // opening starts a new markup: if there is any now, ask before it is cleared
-    if (file && !(how && how.asked) && hasWork() && !window.confirm("Open " + (file.name || "this file") + " as a new markup?")) {
+    if (!(how && how.asked) && hasWork() && !window.confirm("Open " + (file.name || "this file") + " as a new markup?")) {
       status("Nothing opened; the markup is as it was.");
       return fin(false);
     }
     if (isPdf(file)) { loadPdf(file, handle, how); return; }
-    if (!file || !/^image\//.test(file.type)) { status("That file is not an image or a PDF. Open a PNG, JPG, WebP or PDF."); return fin(false); }
     var url = URL.createObjectURL(file), token = ++loadToken;
     var im = new Image();
     im.onload = function () {
