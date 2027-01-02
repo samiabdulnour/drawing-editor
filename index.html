@@ -1987,6 +1987,12 @@ body.side-right.rulers .sidecard { left: 32px; }
       <p class="note">Where the strip of a PDF's pages sits on a computer: down the left of the drawing, down the right, or along the bottom. On a phone it runs across the top.</p>
       <label class="check" for="rulers">Rulers<input type="checkbox" role="switch" id="rulers"></label>
       <p class="note">Along the top and left of the drawing: in its units once it has a scale, in pixels before.</p>
+      <div class="optrow"><span id="edgeName">Light edge</span><div class="seg" id="edgePick" role="group" aria-labelledby="edgeName">
+        <button type="button" data-edge="image" aria-pressed="true" title="Round the markup on renders and other images">Images</button>
+        <button type="button" data-edge="all" aria-pressed="false" title="Round the markup on PDF pages too">All pages</button>
+        <button type="button" data-edge="off" aria-pressed="false" title="No edge round the markup">Off</button>
+      </div></div>
+      <p class="note">A thin white edge round lines, notes, text and dimensions, so they read on a dark render. All pages is for PDFs with renders in them.</p>
       <label class="check" for="wheelErase">Legacy controls<input type="checkbox" role="switch" id="wheelErase"></label>
       <p class="note">On: wheel erases, right-drag adds a note. Off: wheel or right-drag opens the tool wheel, the left button uses the tool.</p>
       <div class="optrow"><label for="myName">Your name</label><input id="myName" class="entry" type="text" maxlength="80" autocomplete="name" spellcheck="false" placeholder="Name"></div>
@@ -2414,7 +2420,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     text:   { name: "Text",    title: "Text: the words alone, with no shape round them", icon: '<path d="M5 1.5h12v2.4h-4.7V11H9.7V3.9H5z"/>' }
   };
   function shapeOf(n) { return SHAPES[n.shape] ? n.shape : "pill"; }
-  var state = { img: null, blank: false, w: 0, h: 0, name: "markup", notes: [], strokes: [], pics: [], edits: [], guides: [], pg: null, sel: -1, picks: [], font: "arimo", bold: false, italic: false, caps: "", noteNums: false, style: null,
+  var state = { img: null, blank: false, edge: "image", w: 0, h: 0, name: "markup", notes: [], strokes: [], pics: [], edits: [], guides: [], pg: null, sel: -1, picks: [], font: "arimo", bold: false, italic: false, caps: "", noteNums: false, style: null,
                 tool: "draw", pen: inkCopy(INKS.pen.def, "pen"), simpleLines: ["", "dash", "cloud"], eraser: 50, nextId: 1,
                 // the Notes and the Text panels' own: what their colour slots hold, and whether their More is open
                 noteUi: { slots: ["blue", "green"], fold: false, sizeSlot: null }, textUi: { slots: ["blue", "green"], fold: false, sizeSlot: null },
@@ -3071,7 +3077,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         c.moveTo(p[0] - (ux + nx) * k, p[1] - (uy + ny) * k); c.lineTo(p[0] + (ux + nx) * k, p[1] + (uy + ny) * k);
       });
     };
-    // in its colour alone: no halo or outline round the line, as there is none round its length
+    // in its colour alone (on an image the light edge is under it: strokeEdge)
     c.save(); c.lineCap = "round";
     path(); c.strokeStyle = col.fill; c.lineWidth = lw; c.stroke();
     c.restore();
@@ -3093,7 +3099,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     c.fillStyle = col.fill; c.fillText(text, 0, -gap);
     c.restore();
   }
-  // words in a colour, plain: no outline round text, anywhere
+  // words in a colour, plain (on an image the light edge is under them: edgePen)
   function plainText(c, text, x, y, col) { c.fillStyle = col.fill; c.fillText(text, x, y); }
 
   // ---------- take-offs ----------
@@ -3360,7 +3366,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       var K = countShape(s, num), p = K.p, rr = K.rr, mark = K.mark, t = K.t;
       c.save();
       markPath(c, mark, p[0], p[1], rr, K.d);
-      c.fillStyle = col.fill; c.fill();             // (no white edge round it)
+      c.fillStyle = col.fill; c.fill();             // (on an image the light edge is under it: strokeEdge)
       c.font = labFont(K.px);
       c.fillStyle = col.ink; c.textAlign = "center"; c.textBaseline = "middle";
       c.fillText(t, p[0], p[1] + (mark === "triangle" ? rr * 0.18 : 0));
@@ -4733,7 +4739,7 @@ body.side-right.rulers .sidecard { left: 32px; }
         for (var k = 1; k < pts.length - 1; k++) c.lineTo(pts[k].x, pts[k].y);     // the bend of an angled leader
         c.lineTo(stop[0], stop[1]); c.stroke();
       };
-      // the line in its colour alone, with no halo or outline round it, in its line style (the end is never dashed)
+      // the line in its colour alone (on an image the light edge is under it: noteEdge), in its line style (the end is never dashed)
       c.strokeStyle = c.fillStyle = col.fill;
       c.lineWidth = lw;
       var ld = leadDashOf(n, lw);
@@ -6085,13 +6091,72 @@ body.side-right.rulers .sidecard { left: 32px; }
   // from the ink, so an eraser's pass never rubs at them, and drawn in two goes: an area's colour under the ink, so
   // pen lines read over it, and the outlines, lengths and markers after the dimensions, then every label, so no fill
   // covers a label.
+  // ---------- the light edge ----------
+  // On a dark render red, blue and black lines and words sink into the picture, so there (Options › Light edge: on
+  // images to begin with, on every page, or off) each line, leader, dimension, take-off, note and text has a thin white
+  // edge. It is the same drawing done first in white and a little wider all round, under the ink: edgePen is a canvas
+  // that does that to whatever draws on it, the screen's, an export's or the PDF's (pdfPen). White and yellow ink, and
+  // others as light, show on a dark picture by themselves and have none; nor does a highlighter.
+  var EDGE_ON = ["image", "all", "off"];
+  function edgesOn() {
+    if (state.edge === "off" || !state.img) return false;
+    if (state.edge === "all") return true;
+    if (!doc) return !state.blank;
+    var src = (state.pg || doc.pages[doc.cur] || {}).source;
+    return !!src && src.kind === "img" && !src.paper;
+  }
+  function edgePx() { return Math.max(0.75, refMin() / 800); }     // how far it shows past the ink at most, in the page's pixels
+  function edgePen(c) {
+    // (a thin line's is thinner, or from further off it would be more edge than line)
+    var e = edgePx(), own = {
+      stroke: function (P) { var w = c.lineWidth; c.lineWidth = w + Math.min(e * 2, w); if (P) c.stroke(P); else c.stroke(); c.lineWidth = w; },
+      fill: function (a, b) {
+        if (b) c.fill(a, b); else if (a) c.fill(a); else c.fill();
+        c.save(); c.setLineDash([]); c.lineWidth = e * 2; c.lineJoin = "round"; if (a && typeof a !== "string") c.stroke(a); else c.stroke(); c.restore();
+      },
+      fillRect: function (x, y, w, h) { c.fillRect(x - e, y - e, w + e * 2, h + e * 2); },
+      strokeRect: function (x, y, w, h) { var k = c.lineWidth; c.lineWidth = k + e * 2; c.strokeRect(x, y, w, h); c.lineWidth = k; },
+      fillText: function (t, x, y) { c.save(); c.setLineDash([]); c.lineWidth = e * 2; c.lineJoin = "round"; c.strokeText(t, x, y); c.restore(); }
+    };
+    return new Proxy(c, {
+      get: function (_, key) { if (own[key]) return own[key]; var v = c[key]; return typeof v === "function" ? v.bind(c) : v; },
+      set: function (_, key, v) { if (key !== "strokeStyle" && key !== "fillStyle") c[key] = v; return true; }    // white, whatever it is told
+    });
+  }
+  function edged(c, draw) { c.save(); c.strokeStyle = c.fillStyle = "#ffffff"; try { draw(edgePen(c)); } finally { c.restore(); } }
+  function lightInk(col) { return col.ink === "#111214"; }
+  // a line's edge follows its outline, not its fill, and a soft or a pencil line's is a plain line's
+  var edgeForms = new WeakMap();
+  function edgeForm(s) {
+    if (!s.fill && s.tip !== "soft" && !grainy(s.tip)) return s;
+    var o = edgeForms.get(s) || {}, k;
+    for (k in o) if (!(k in s)) delete o[k];
+    for (k in s) o[k] = s[k];
+    o.fill = ""; if (s.tip === "soft" || grainy(s.tip)) o.tip = "";
+    edgeForms.set(s, o);
+    return o;
+  }
+  function strokeEdge(c, s, num) {
+    if (s.erase || s.word || s.hi || lightInk(s.take ? takeCol(s) : colorDef(s.color, "red"))) return;
+    edged(c, function (ec) {
+      if (s.take) { drawTake(ec, s, "line", num || 1); drawTake(ec, s, "label"); }
+      else if (s.dim) drawDim(ec, s);
+      else drawLine(ec, edgeForm(s));
+    });
+  }
+  function noteEdge(c, n, L) { if (!lightInk(colorOf(n))) edged(c, function (ec) { drawNote(ec, n, L); }); }
+  var edgeLayer = null;     // where the edges, then the ink, are each drawn and rubbed out before they are put together
   function paintMarkup(c, editsOnly) {
     var m = sortMarkup();
     paintUnder(c, m, editsOnly);
     if (notesApart) return;     // (the lines, texts and notes go into a PDF as comments of their own, not in the overlay: putComments)
     inkPicsOn = c === ctx;      // on screen, a soft or a pencil line is put on as a picture of it (inkPicDraw)
     if (inkPicsOn) { inkFrame++; var sc = c.getTransform().a; inkZooming = sc !== inkScale; inkScale = sc; }
-    if (!m.erased) m.ink.forEach(function (s) { drawStroke(c, s); });
+    if (!m.erased) {
+      // (every edge before any ink, so one line's edge never cuts through another)
+      if (edgesOn()) m.ink.forEach(function (s) { strokeEdge(c, s); });
+      m.ink.forEach(function (s) { drawStroke(c, s); });
+    }
     else {
       var L = c === ctx ? (inkLayer = inkLayer || document.createElement("canvas")) : document.createElement("canvas");
       if (L.width !== c.canvas.width || L.height !== c.canvas.height) { L.width = c.canvas.width; L.height = c.canvas.height; }
@@ -6119,14 +6184,24 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (!notesApart) { m.words.forEach(function (s) { drawWords(c, s); }); m.takes.forEach(function (s) { drawTake(c, s, "fill"); }); }
   }
   // the ink, each eraser pass painted out of what was drawn before it (on a layer of the ink's own)
-  function paintInk(lc, ink) { ink.forEach(function (s) { if (s.erase) drawErase(lc, s); else drawStroke(lc, s); }); }
+  function paintInk(lc, ink) {
+    if (!edgesOn()) { ink.forEach(function (s) { if (s.erase) drawErase(lc, s); else drawStroke(lc, s); }); return; }
+    var E = edgeLayer = edgeLayer || document.createElement("canvas"), W = lc.canvas.width, H = lc.canvas.height;
+    [strokeEdge, drawStroke].forEach(function (draw) {
+      E.width = W; E.height = H;        // (clears it too)
+      var ec = E.getContext("2d"); ec.setTransform(lc.getTransform()); ec.imageSmoothingQuality = "high";
+      ink.forEach(function (s) { if (s.erase) drawErase(ec, s); else draw(ec, s); });
+      lc.save(); lc.setTransform(1, 0, 0, 1, 0, 0); lc.drawImage(E, 0, 0); lc.restore();
+    });
+  }
   // what lies over the ink: dimensions, take-offs' outlines and labels, and the notes on top
   function paintAbove(c, m) {
+    var edges = edgesOn(), nums = takeNumbers(m.takes);
+    if (edges) { m.dims.forEach(function (s) { strokeEdge(c, s); }); m.takes.forEach(function (s, i) { strokeEdge(c, s, nums[i]); }); }
     m.dims.forEach(function (s) { drawStroke(c, s); });
-    var nums = takeNumbers(m.takes);
     m.takes.forEach(function (s, i) { drawTake(c, s, "line", nums[i]); });
     m.takes.forEach(function (s) { drawTake(c, s, "label"); });
-    state.notes.forEach(function (n) { drawNote(c, n, layout(n, c)); });
+    state.notes.forEach(function (n) { var L = layout(n, c); if (edges) noteEdge(c, n, L); drawNote(c, n, L); });
   }
   function paint(c) {
     paintPicture(c);
@@ -6433,6 +6508,7 @@ body.side-right.rulers .sidecard { left: 32px; }
       liveBase = { canvas: B, key: key, img: state.img, pg: doc ? doc.pages[doc.cur] : null };
     }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(liveBase.canvas, 0, 0); ctx.restore();
+    if (edgesOn()) strokeEdge(ctx, s);
     drawStroke(ctx, s);
   }
   // The eraser the same way: while it rubs, what lies under the ink, the ink as it was before this pass, and what
@@ -6672,7 +6748,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (findOpen) drawFound(ctx);
     if (drag && drag.part === "stroke" && drag.from) drawFromMark(ctx);
     // a length read with Measure only: on the screen while it is being dragged out
-    if (measRead) { if (state.tool !== "measure" || state.measMode !== "dim" || (measRead.cal ? !calib : !state.measOnly) || measRead.pg !== (doc ? doc.cur : 0)) measRead = null; else drawDim(ctx, measRead.s); }
+    if (measRead) { if (state.tool !== "measure" || state.measMode !== "dim" || (measRead.cal ? !calib : !state.measOnly) || measRead.pg !== (doc ? doc.cur : 0)) measRead = null; else { if (edgesOn()) strokeEdge(ctx, measRead.s); drawDim(ctx, measRead.s); } }
     if (drag && drag.snapAt) drawSnapMark(ctx, drag.snapAt);
     if (cellEd) { if (state.pics.indexOf(cellEd.q) < 0 || (state.tool !== "move" && state.tool !== "text" && state.tool !== "measure")) closeCell(true); else placeCell(); }
     // Previews while a size is being changed by Ctrl + drag. Text and eraser sizes get a label with the number; the
@@ -7942,7 +8018,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var noEnd = !!FORMS[p.form].closed, en = headOk(p.end), st = headOk(p.start);
     $("orthoBtn").setAttribute("aria-pressed", String(!!state.ortho));
     $("snapBtn").setAttribute("aria-pressed", String(!!state.snap));
-    $("rulers").checked = !!state.rulers;
+    $("rulers").checked = !!state.rulers; syncEdge();
     syncSide(); syncPagesAt();
     $("clearDraw").disabled = state.strokes.length === 0;
     // the screen: what the next line will look like; for a screen reader, the same in words
@@ -8003,6 +8079,13 @@ body.side-right.rulers .sidecard { left: 32px; }
   // (never on a phone: the stage is too narrow to give them room)
   function rulersOn() { return !!state.rulers && !(window.matchMedia && window.matchMedia("(max-width: 760px), (pointer: coarse) and (max-height: 500px)").matches); }
   function rulerRoom() { return rulersOn() ? RULER : 0; }
+  function syncEdge() { Array.prototype.forEach.call($("edgePick").children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.edge === state.edge)); }); }
+  Array.prototype.forEach.call($("edgePick").children, function (b) {
+    b.addEventListener("click", function () {
+      state.edge = b.dataset.edge; saveSettings(); syncEdge(); dropLive(); dropStill(); rubKept = null; render();
+      status(state.edge === "off" ? "No edge round the markup." : state.edge === "all" ? "A light edge round the markup, on every page." : "A light edge round the markup on images.");
+    });
+  });
   $("rulers").addEventListener("change", function (e) {
     state.rulers = e.target.checked; saveSettings(); render();
     status(state.rulers ? "Rulers on." : "Rulers off.");
@@ -16578,6 +16661,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     var c = document.createElement("canvas"); c.width = x1 - x0; c.height = y1 - y0;
     var g = c.getContext("2d");
     g.translate(-x0, -y0);
+    if (edgesOn()) noteEdge(g, n, layout(n, g));
     drawNote(g, n, layout(n, g));
     var d = g.getImageData(0, 0, c.width, c.height).data, a0 = c.width, b0 = c.height, a1 = -1, b1 = -1;
     for (var y = 0, i = 3; y < c.height; y++) for (var x = 0; x < c.width; x++, i += 4) if (d[i]) { if (x < a0) a0 = x; if (x > a1) a1 = x; if (y < b0) b0 = y; if (y > b1) b1 = y; }
@@ -16713,18 +16797,22 @@ body.side-right.rulers .sidecard { left: 32px; }
     // words: a picture of them in their own typeface, at about 430 dots to the inch
     var type = function (g) { g.font = s.font; g.textAlign = s.textAlign; g.textBaseline = s.textBaseline; };
     c.measureText = function (t) { ctx.save(); type(ctx); var m = ctx.measureText(t); ctx.restore(); return m; };
-    c.fillText = function (t, x, y) {
+    var write = function (t, x, y, lw) {      // (lw: their outline that wide, not the words themselves)
       if (!String(t).trim()) return;
-      var m = c.measureText(t), z = Math.min(Math.max(1, 6 * per()), 8192 / Math.max(1, m.width)), l = m.actualBoundingBoxLeft + 2 / z, u = m.actualBoundingBoxAscent + 2 / z;
-      var w = Math.ceil((l + m.actualBoundingBoxRight) * z) + 2, h = Math.ceil((u + m.actualBoundingBoxDescent) * z) + 2;
+      var col = lw ? s.strokeStyle : s.fillStyle, o2 = lw / 2;
+      var m = c.measureText(t), z = Math.min(Math.max(1, 6 * per()), 8192 / Math.max(1, m.width)), l = m.actualBoundingBoxLeft + 2 / z + o2, u = m.actualBoundingBoxAscent + 2 / z + o2;
+      var w = Math.ceil((l + m.actualBoundingBoxRight + o2) * z) + 2, h = Math.ceil((u + m.actualBoundingBoxDescent + o2) * z) + 2;
       if (!(w > 0 && h > 0)) return;
       var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-      var g = cv.getContext("2d"); g.scale(z, z); type(g); g.fillStyle = s.fillStyle; g.fillText(t, l, u);
+      var g = cv.getContext("2d"); g.scale(z, z); type(g); g.fillStyle = g.strokeStyle = col;
+      if (lw) { g.lineWidth = lw; g.lineJoin = s.lineJoin; g.strokeText(t, l, u); } else g.fillText(t, l, u);
       var o = at(x - l, y - u + h / z), a = at(x - l + w / z, y - u + h / z), b = at(x - l, y - u), e = at(x - l + w / z, y - u), name = "T" + c.words.length;
       [o, a, b, e].forEach(function (q) { grow(q[0], q[1], 0); });
-      c.words.push({ name: name, canvas: cv, color: s.fillStyle });
+      c.words.push({ name: name, canvas: cv, color: col });
       c.ops.push(["q"].concat(see(), [a[0] - o[0], a[1] - o[1], b[0] - o[0], b[1] - o[1], o[0], o[1]].map(n).join(" ") + " cm", "/" + name + " Do", "Q").join("\n"));
     };
+    c.fillText = function (t, x, y) { write(t, x, y, 0); };
+    c.strokeText = function (t, x, y) { write(t, x, y, s.lineWidth); };
     return c;
   }
   // A canvas as a picture in the PDF (pdf-lib): how much of each pixel shows as its mask, and its colours, or when all
@@ -16755,17 +16843,21 @@ body.side-right.rulers .sidecard { left: 32px; }
       for (key in s) own[key] = s[key];      // (a line of its own, so no outline kept for the screen is handed over)
       pdfPenOn = true;
       try {
-        if (s.take) { drawTake(pen, s, "fill"); drawTake(pen, s, "line", s.take === "count" ? takeNumbers(state.strokes.slice(0, state.strokes.indexOf(s) + 1)).pop() : 1); drawTake(pen, s, "label"); }
+        var num = s.take === "count" ? takeNumbers(state.strokes.slice(0, state.strokes.indexOf(s) + 1)).pop() : 1;
+        if (s.take) drawTake(pen, s, "fill");
+        if (edgesOn()) strokeEdge(pen, own, num);
+        if (s.take) { drawTake(pen, s, "line", num); drawTake(pen, s, "label"); }
         else drawStroke(pen, own);
         return pen.ops.length && pen.box[0] < pen.box[2] ? { pen: pen } : null;
       } catch (e) { if (!e || e.message !== "picture") throw e; } finally { pdfPenOn = false; }
     }
-    var b = inkBox(s, penPx(s)), x0 = Math.max(0, Math.floor(b[0])), y0 = Math.max(0, Math.floor(b[1])), x1 = Math.min(state.w, Math.ceil(b[2])), y1 = Math.min(state.h, Math.ceil(b[3]));
+    var edge = edgesOn(), eo = edge ? edgePx() : 0, b = inkBox(s, penPx(s));
+    var x0 = Math.max(0, Math.floor(b[0] - eo)), y0 = Math.max(0, Math.floor(b[1] - eo)), x1 = Math.min(state.w, Math.ceil(b[2] + eo)), y1 = Math.min(state.h, Math.ceil(b[3] + eo));
     if (x1 <= x0 || y1 <= y0) return null;
     var cv = document.createElement("canvas"); cv.width = x1 - x0; cv.height = y1 - y0;
     var g = cv.getContext("2d", { willReadFrequently: true });
-    g.translate(-x0, -y0); drawStroke(g, s); rubs.forEach(function (e) { drawErase(g, e); });
-    return { canvas: cv, x: x0, y: y0, color: s.fill && s.fillc && s.fillc !== s.color ? null : colorDef(s.color, "red").fill };
+    g.translate(-x0, -y0); if (edge) strokeEdge(g, s); drawStroke(g, s); rubs.forEach(function (e) { drawErase(g, e); });
+    return { canvas: cv, x: x0, y: y0, color: edge || (s.fill && s.fillc && s.fillc !== s.color) ? null : colorDef(s.color, "red").fill };
   }
   // the heads a line's ends have, as the PDF names them
   var PDF_HEADS = { arrow: "ClosedArrow", slim: "ClosedArrow", stealth: "ClosedArrow", hollow: "ClosedArrow", open: "OpenArrow", half: "OpenArrow", dot: "Circle", circle: "Circle", square: "Square", diamond: "Diamond", slash: "Slash", bar: "Butt" };
@@ -20857,7 +20949,7 @@ body.side-right.rulers .sidecard { left: 32px; }
                                 ratio: state.ratio, eraserTip: state.eraserTip, wheelErase: !!state.wheelErase, own: state.ownColor || "", strip: state.stripW || 0, stripFolded: !!state.stripFolded,
                                 pagesAt: pagesAt(), stripH: state.stripH || 0,
                                 measMode: state.measMode, groups: groups, groupSeq: state.groupSeq, tcols: tcols(), tcolSeq: state.tcolSeq, takeSel: state.takeSel, takeLab: state.takeLab, takeSlots: state.takeSlots,
-                                measFold: !!state.measFold, measOnly: !!state.measOnly, totScope: state.totScope === "doc" ? "doc" : "page", stampSlots: state.stampSlots, lineSlots: state.lineSlots, lineWSlots: state.lineWSlots, csv: state.csv || "", simple: !!state.simple, simplePen: state.simplePen || "free", simpleShape: state.simpleShape || "rect", simpleUi: state.simpleUi || null, simpleLines: state.simpleLines });
+                                measFold: !!state.measFold, measOnly: !!state.measOnly, edge: state.edge, totScope: state.totScope === "doc" ? "doc" : "page", stampSlots: state.stampSlots, lineSlots: state.lineSlots, lineWSlots: state.lineWSlots, csv: state.csv || "", simple: !!state.simple, simplePen: state.simplePen || "free", simpleShape: state.simpleShape || "rect", simpleUi: state.simpleUi || null, simpleLines: state.simpleLines });
     if (text === savedSettings) return;
     try { localStorage.setItem(SETTINGS_KEY, text); savedSettings = text; } catch (err) { /* not kept: fine */ }
   }
@@ -20976,6 +21068,7 @@ body.side-right.rulers .sidecard { left: 32px; }
     if (typeof d.measOnly === "boolean") state.measOnly = d.measOnly;
     if (typeof d.snap === "boolean") state.snap = d.snap;
     // Rulers start on; off saved before they did (version 6 and before) was only the old default, so it is not held to
+    if (EDGE_ON.indexOf(d.edge) >= 0) state.edge = d.edge;
     if (typeof d.rulers === "boolean" && (d.v >= 7 || d.rulers)) state.rulers = d.rulers;
     if (d.side === "left" || d.side === "right") state.side = d.side;
     // kept from version 4 on: before that it was always written as off, which was only the old default
